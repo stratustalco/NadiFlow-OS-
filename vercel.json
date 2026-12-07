@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "builds": [
+    { "src": "package.json", "use": "@vercel/static-build", "config": { "distDir": "vercel-dist" } },
+    { "src": "basemap.mjs", "use": "@vercel/node" }
+  ],
+  "routes": [
+    { "src": "/api/basemap", "dest": "/basemap.mjs" },
+    { "src": "/workspace/", "status": 307, "headers": { "Location": "/workspace" } },
+    { "src": "/workspace", "dest": "/index.html" },
+    { "src": "/", "dest": "/index.html" },
+    { "handle": "filesystem" }
+  ]
+}

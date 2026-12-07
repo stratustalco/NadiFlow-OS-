@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NadiFlow – Pathogen Outbreak Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#040a13">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="maplibre-gl.css" rel="stylesheet">
+<script src="maplibre-gl.js"></script>
+<script src="jspdf.umd.min.js"></script>
+<style>
+:root{--c:#18e6d9;--m:#ff2d85;--v:#a45cff;--g:#2bf08a;--bg:#040a13;--tx:#e8f4ff;--mu:#8fa3c0;color-scheme:dark}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
+body{background:var(--bg);color:var(--tx);font:15px/1.6 'Space Grotesk',system-ui,sans-serif;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--bg)}
+.bg i{position:absolute;width:55vmax;height:55vmax;border-radius:50%;filter:blur(90px);opacity:.33;animation:fl 18s ease-in-out infinite alternate}
+.bg i:nth-child(1){background:var(--c);left:-18vmax;top:-18vmax}
+.bg i:nth-child(2){background:var(--m);right:-22vmax;top:25vh;animation-delay:-6s}
+.bg i:nth-child(3){background:var(--v);left:15vw;bottom:-32vmax;animation-delay:-12s}
+.bg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/48px 48px,linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/48px 48px;mask-image:radial-gradient(circle at 50% 40%,#000,transparent 75%);-webkit-mask-image:radial-gradient(circle at 50% 40%,#000,transparent 75%)}
+@keyframes fl{to{transform:translate(9vmax,7vmax) scale(1.2)}}
+.glass{position:relative;overflow:hidden;border-radius:22px;background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.03));backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(255,255,255,.05),0 12px 40px rgba(0,0,0,.4),0 0 30px rgba(24,230,217,.06)}
+.glass::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 60% at 15% -10%,rgba(255,255,255,.17),transparent 55%);pointer-events:none}
+.hv{transition:transform .4s cubic-bezier(.2,.9,.3,1.3),border-color .3s,box-shadow .3s}
+@media(hover:hover){.hv:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-6px);border-color:rgba(24,230,217,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 18px 50px rgba(0,0,0,.5),0 0 40px rgba(24,230,217,.2)}}
+nav{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:0;right:0;margin:0 auto;width:max-content;z-index:50;display:flex;gap:2px;padding:6px;border-radius:999px;max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none;animation:drop 1s cubic-bezier(.2,.9,.3,1.25) both}
+nav::-webkit-scrollbar{display:none}
+@keyframes drop{from{opacity:0;transform:translateY(-40px) scale(.9)}}
+nav button{position:relative;z-index:1;background:none;border:0;color:var(--mu);font-weight:500;padding:9px 17px;border-radius:999px;white-space:nowrap;transition:color .3s}
+nav button.on{color:#fff}@media(hover:hover){nav button:hover{color:#fff}}
+#ind{position:absolute;top:6px;bottom:6px;border-radius:999px;background:linear-gradient(135deg,rgba(24,230,217,.38),rgba(58,160,255,.3));box-shadow:0 0 22px rgba(24,230,217,.5),inset 0 1px 0 rgba(255,255,255,.45);transition:left .5s cubic-bezier(.3,1.3,.5,1),width .5s cubic-bezier(.3,1.3,.5,1)}
+.pg{display:none;max-width:1200px;margin:auto;padding:112px 5vw 70px;min-height:100vh}
+.pg.on{display:block}
+#p-map{max-width:none;padding:0;height:calc(100vh - var(--fh));overflow:hidden}
+.rv{animation:up .85s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*85ms)}
+@keyframes up{from{opacity:0;transform:translateY(34px);filter:blur(8px)}}
+h1,h2,h3{line-height:1.1}
+h2{font-size:clamp(28px,4.4vw,46px);margin-bottom:10px}
+.grad{background:linear-gradient(100deg,var(--c),var(--g),var(--v),var(--c));background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 6s linear infinite}
+@keyframes sh{to{background-position:250% 0}}
+.mu{color:var(--mu)}
+.hero{position:relative;display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:2vw;padding:3vh 0 5vh}
+.ht{position:relative}
+.gw{position:relative;width:100%;max-width:640px;aspect-ratio:1;justify-self:center}
+#gl{position:relative;width:100%;height:100%;cursor:grab;touch-action:pan-y}
+.tag{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);padding:6px 16px;border-radius:99px;font-size:12px;color:var(--mu);white-space:nowrap}
+.hero h1{font-size:clamp(46px,8vw,104px);font-weight:700;letter-spacing:-.04em;text-shadow:0 0 60px rgba(24,230,217,.25)}
+.hero p{max-width:560px;margin:18px 0 30px;font-size:clamp(16px,2vw,20px);color:var(--mu)}
+.rip{position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px;border:1px solid var(--c);border-radius:50%;animation:rip 7s linear infinite;opacity:0;z-index:-1}
+.rip:nth-child(2){animation-delay:-2.3s;border-color:var(--m)}.rip:nth-child(3){animation-delay:-4.6s;border-color:var(--v)}
+@keyframes rip{0%{transform:scale(.3);opacity:.9}100%{transform:scale(4.2);opacity:0}}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:99px;font-size:13px;margin-bottom:18px}
+.dotl{width:8px;height:8px;border-radius:50%;background:var(--g);box-shadow:0 0 12px var(--g);animation:pu 1.6s infinite}
+@keyframes pu{50%{opacity:.35;transform:scale(1.5)}}
+.btn{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);padding:12px 24px;border-radius:99px;font-weight:500;margin:4px;transition:.3s;backdrop-filter:blur(10px)}
+@media(hover:hover){.btn:hover{transform:translateY(-3px);box-shadow:0 0 28px rgba(24,230,217,.45);border-color:var(--c)}}
+.btn.p{background:linear-gradient(120deg,var(--c),var(--g));color:#04050c;border:0;font-weight:700;box-shadow:0 0 30px rgba(24,230,217,.35)}
+.btn:disabled{opacity:.4;pointer-events:none}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));margin:22px 0}
+.card{padding:26px}
+.card h3{font-size:21px;margin:12px 0 6px}
+.ic{width:50px;height:50px;border-radius:16px;display:grid;place-items:center;background:rgba(255,255,255,.07);box-shadow:0 0 24px var(--k);color:var(--k)}
+.ic svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stat b{display:block;font-size:clamp(32px,5vw,48px);color:var(--c);text-shadow:0 0 24px rgba(24,230,217,.6);letter-spacing:-.02em}
+.stat{padding:22px;text-align:center}
+.num{font-size:34px;font-weight:700;color:var(--m);text-shadow:0 0 20px rgba(255,45,133,.6)}
+#mw{position:relative;width:100%;height:100%;background:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/40px 40px,radial-gradient(ellipse at 50% 40%,#071a24,#030811 75%)}
+#ms{width:100%;height:100%;display:block;cursor:grab;touch-action:none;user-select:none}
+#ms.drag{cursor:grabbing}
+.land{fill:rgba(14,70,82,.55);stroke:rgba(24,230,217,.55);stroke-width:1;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.grt{stroke:rgba(255,255,255,.07);stroke-width:1;vector-effect:non-scaling-stroke;fill:none}
+.cur{fill:none;stroke:#3aa0ff;stroke-width:2.4;vector-effect:non-scaling-stroke;stroke-dasharray:3 9;stroke-linecap:round;animation:cu 1.4s linear infinite;filter:drop-shadow(0 0 4px #3aa0ff)}
+@keyframes cu{to{stroke-dashoffset:-24}}
+.sat,.lab{opacity:0;pointer-events:none;transition:opacity .45s}
+.z2 .sat{opacity:1;pointer-events:auto}
+.z1 .lab{opacity:1}
+.sl{stroke:rgba(255,255,255,.3);stroke-width:1;vector-effect:non-scaling-stroke;stroke-dasharray:3 3}
+.ring{fill:none;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:rg 2.4s ease-out infinite}
+@keyframes rg{from{transform:scale(1);opacity:.9}to{transform:scale(3.2);opacity:0}}
+.core{stroke:rgba(4,10,20,.75);stroke-width:2.5;cursor:pointer;transition:r .2s;filter:drop-shadow(0 0 7px currentColor)}
+.dot:hover .core,.dot.sel .core{r:12}
+.mk.off,.sat.off{display:none}
+.dot{cursor:pointer}
+.lab{font-size:12px;fill:#fff;paint-order:stroke;stroke:#04050d;stroke-width:3px;font-weight:500}
+.ov{position:absolute;z-index:5;padding:12px 16px;font-size:13px;animation:up .9s .5s both}
+.leg{left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.leg div{display:flex;align-items:center;gap:9px;line-height:1.9}
+.leg s{width:10px;height:10px;border-radius:50%;background:var(--k);box-shadow:0 0 9px var(--k)}
+.zc{right:16px;top:calc(16px + env(safe-area-inset-top,0px));padding:6px;display:flex;flex-direction:column;gap:4px}
+.zc button{width:42px;height:42px;border-radius:14px;border:0;background:rgba(255,255,255,.08);font-size:20px;transition:.25s}
+@media(hover:hover){.zc button:hover{background:rgba(24,230,217,.3);box-shadow:0 0 18px rgba(24,230,217,.5)}}
+.top{left:16px;top:calc(76px + env(safe-area-inset-top,0px))}
+#info{right:16px;top:calc(180px + env(safe-area-inset-top,0px));width:min(350px,calc(100vw - 32px));max-height:calc(100% - 270px);overflow:auto;padding:22px;transform:translateX(130%);opacity:0;transition:.6s cubic-bezier(.2,.9,.3,1.1);animation:none}
+#info.open{transform:none;opacity:1}
+.sv{display:inline-block;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:700;color:#05060f;background:var(--k)}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.1);margin:4px 0 12px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--c),var(--m));transition:width 1s .3s}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:14px 0}
+.chip{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);padding:7px 16px;border-radius:99px;font-size:13px;transition:.3s}
+.chip.on{border-color:var(--c);background:rgba(24,230,217,.16);box-shadow:0 0 16px rgba(24,230,217,.35)}@media(hover:hover){.chip:hover{border-color:var(--c);background:rgba(24,230,217,.16);box-shadow:0 0 16px rgba(24,230,217,.35)}}
+.chip.used{opacity:.5}
+.pr{padding:24px;scroll-margin-top:100px}
+.pr.flash{animation:fa 1.8s}
+@keyframes fa{30%{box-shadow:0 0 0 2px var(--m),0 0 60px rgba(255,45,133,.7)}}
+.pr ol{padding-left:20px;margin-top:10px;color:#c9d9ee;font-size:14px}
+.pr li{margin:5px 0}
+.pr li::marker{color:var(--c);font-weight:700}
+.chat{display:flex;flex-direction:column;height:min(660px,calc(100vh - 210px));min-height:420px}
+.chh{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.1)}
+.av{width:38px;height:38px;border-radius:50%;background:conic-gradient(var(--c),var(--m),var(--v),var(--c));animation:rot 4s linear infinite;box-shadow:0 0 22px rgba(24,230,217,.6);flex:none}
+@keyframes rot{to{transform:rotate(360deg)}}
+#msgs{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+.b{max-width:82%;padding:12px 16px;border-radius:18px;animation:up .5s both}
+.b.u{align-self:flex-end;background:linear-gradient(120deg,rgba(24,230,217,.3),rgba(164,92,255,.35));border:1px solid rgba(24,230,217,.4);border-bottom-right-radius:5px}
+.b.a{align-self:flex-start;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-bottom-left-radius:5px}
+.b.scan{background-image:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.5) 50%,transparent 70%);background-size:250% 100%;animation:sc .9s linear}
+@keyframes sc{from{background-position:150% 0}to{background-position:-50% 0}}
+.cr{display:inline-block;width:8px;height:16px;background:var(--c);vertical-align:-2px;margin-left:2px;animation:pu .7s infinite}
+.dts i{display:inline-block;width:8px;height:8px;margin:0 3px;border-radius:50%;background:var(--c);animation:bn 1s infinite}
+.dts i:nth-child(2){animation-delay:.15s}.dts i:nth-child(3){animation-delay:.3s}
+@keyframes bn{50%{transform:translateY(-7px);opacity:.4}}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 20px 12px}
+.cmp{display:flex;gap:10px;padding:14px 20px;border-top:1px solid rgba(255,255,255,.1)}
+.cmp input{flex:1;min-width:0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:99px;padding:12px 18px;color:var(--tx);font:inherit;outline:0}
+.step{position:relative}
+.step .num{position:absolute;right:22px;top:14px;opacity:.7}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.scope{padding:26px;margin:22px 0}
+.scope .ey{font-size:12px;letter-spacing:.14em;color:var(--c)}
+.scope h3{font-size:clamp(20px,3vw,28px);margin:6px 0 16px}
+.lg2{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.lg2 button{display:inline-flex;align-items:center;gap:8px;padding:7px 16px;border-radius:12px;border:1px solid var(--k);background:rgba(255,255,255,.04);color:var(--k);font-size:13px;transition:.3s}
+.lg2 button i{width:8px;height:8px;border-radius:50%;background:var(--k);box-shadow:0 0 10px var(--k)}
+.lg2 button.off{opacity:.35}
+.scr{position:relative;border-radius:18px;overflow:hidden;background:#030811;border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 0 40px rgba(0,0,0,.6)}
+#osc{display:block;width:100%;height:260px}
+.rd{position:absolute;left:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.rd span{padding:4px 10px;border:1px solid var(--k);border-radius:8px;font-size:11px;color:var(--k);background:rgba(3,8,17,.7);letter-spacing:.04em}
+.rd b{font-weight:500}
+.t4{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));margin-top:16px}
+.t4 div{padding:14px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04)}
+.t4 small{display:block;color:var(--mu);font-size:12px}
+.t4 b{font-size:17px;color:var(--k)}
+#side{position:absolute;z-index:5;left:16px;top:calc(76px + env(safe-area-inset-top,0px));bottom:16px;width:min(310px,calc(100vw - 32px));display:flex;flex-direction:column;gap:12px;animation:up .9s .4s both}
+.sb{padding:14px;border-radius:20px}
+#q{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 14px;color:var(--tx);font:inherit;font-size:14px;outline:0;transition:.3s}
+#q:focus{border-color:var(--c);box-shadow:0 0 18px rgba(24,230,217,.3)}
+#sf{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#sf .chip{padding:5px 12px;font-size:12px}
+#ls{flex:1;min-height:0;padding:6px;overflow:auto}
+.it{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:14px;cursor:pointer;transition:.25s}
+.it.on{background:rgba(24,230,217,.1)}@media(hover:hover){.it:hover{background:rgba(24,230,217,.1)}}
+.it s{width:9px;height:9px;border-radius:50%;background:var(--k);box-shadow:0 0 8px var(--k);flex:none}
+.it div{flex:1;min-width:0;line-height:1.3}
+.it b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it small{color:var(--mu);font-size:12px}
+.it em{font-style:normal;font-size:11px;color:var(--mu)}
+.lgd{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:12px 16px;font-size:13px}
+.lgd div{display:flex;align-items:center;gap:8px}
+.lgd s{width:10px;height:10px;border-radius:50%;background:var(--k);box-shadow:0 0 9px var(--k)}
+.sig{right:16px;bottom:16px;padding:10px 18px;font-size:13px;color:var(--mu)}
+.sig b{color:var(--c)}
+#sbtn{position:absolute;z-index:6;left:16px;bottom:16px;display:none;padding:10px 18px;border-radius:99px;font-size:13px}
+:root{--fh:calc(64px + env(safe-area-inset-bottom,0px))}
+#ft{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;height:calc(var(--fh) - 12px - env(safe-area-inset-bottom,0px));margin:0 14px calc(12px + env(safe-area-inset-bottom,0px));padding:0 26px;border-radius:18px;font-size:13px;color:var(--mu)}
+#ft button{background:none;border:0;color:var(--c);padding:4px 2px;transition:.3s}
+#ft button:hover{color:#fff;text-shadow:0 0 12px var(--c)}
+#ft i{margin:0 10px;opacity:.4;font-style:normal}
+#lm{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(2,6,12,.65);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .35s}
+#lm.on{opacity:1;pointer-events:auto}
+#lm .glass{width:min(680px,100%);max-height:min(80vh,720px);overflow:auto;padding:28px;transform:translateY(30px) scale(.96);transition:transform .45s cubic-bezier(.2,.9,.3,1.2)}
+#lm.on .glass{transform:none}
+#lm h3{font-size:26px}
+#lm h4{margin:16px 0 4px;color:var(--c);font-size:15px}
+#lm p{color:#c9d9ee;font-size:14px}
+.toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,30px);opacity:0;z-index:99;padding:12px 22px;border-radius:99px;transition:.5s cubic-bezier(.2,.9,.3,1.3)}
+.toast.on{transform:translate(-50%,0);opacity:1}
+@media(max-width:860px){.hero{grid-template-columns:1fr;text-align:center}.hero p{margin:18px auto 30px}}
+@media(max-width:640px){:root{--fh:calc(96px + env(safe-area-inset-bottom,0px))}#ft{flex-direction:column;justify-content:center;gap:0;text-align:center}nav button{padding:8px 11px;font-size:13px}.lg{display:none}.b{max-width:92%}.top{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+.mkr{width:0;height:0;cursor:pointer}
+.mkr i{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:var(--k);border:2.5px solid rgba(4,10,20,.75);box-shadow:0 0 14px var(--k);transition:transform .25s}
+.mkr.sel i{transform:scale(1.4);border-color:#fff}@media(hover:hover){.mkr:hover i{transform:scale(1.4);border-color:#fff}}
+.mkr b{position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;border:2px solid var(--k);animation:rg 2.4s ease-out infinite}
+.mkr span{position:absolute;left:16px;top:-8px;font-size:12px;font-weight:500;color:#fff;white-space:nowrap;text-shadow:0 0 4px #04050d,0 0 4px #04050d;opacity:0;transition:opacity .4s;pointer-events:none}
+.z1 .mkr span{opacity:1}
+.satm{display:none;width:11px;height:11px;border-radius:50%;background:var(--k);border:1.5px solid #fff;box-shadow:0 0 8px var(--k)}
+.z2 .satm{display:block}
+.mkr.off,.satm.off{display:none!important}
+.maplibregl-map{position:relative;overflow:hidden}
+.maplibregl-canvas{position:absolute;left:0;top:0}
+.maplibregl-marker{position:absolute;top:0;left:0;will-change:transform}
+.maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right,.maplibregl-ctrl-top-left,.maplibregl-ctrl-top-right{position:absolute;pointer-events:none;z-index:2}
+.maplibregl-ctrl-bottom-right{bottom:0;right:0}.maplibregl-ctrl-bottom-left{bottom:0;left:0}
+.maplibregl-ctrl{pointer-events:auto}
+.maplibregl-ctrl-attrib{font-size:10px}
+#zs{font-size:11px;font-weight:700;color:var(--c)}
+#z3{font-size:13px;font-weight:700;color:var(--c)}
+#z3.on{background:rgba(24,230,217,.3)}
+@media(min-width:761px){#side{bottom:44px}}
+.sig{bottom:44px}
+
+/* ===== Mobile & touch ===== */
+nav.glass{position:fixed;overflow-x:auto;overflow-y:hidden}
+.pg{padding-top:calc(112px + env(safe-area-inset-top,0px));padding-left:max(5vw,env(safe-area-inset-left,0px));padding-right:max(5vw,env(safe-area-inset-right,0px))}
+#p-map{min-height:0}
+@media(max-width:1200px),(pointer:coarse){#p-home{overflow-x:clip}}
+#ls,#info,#msgs,#lm .glass{overscroll-behavior:contain}
+.toast{width:max-content;max-width:calc(100vw - 32px);text-align:center;bottom:calc(30px + env(safe-area-inset-bottom,0px))}
+@supports(height:100dvh){
+.pg{min-height:100dvh}
+#p-map{height:calc(100dvh - var(--fh))}
+.chat{height:min(660px,calc(100dvh - 210px))}
+#lm .glass{max-height:min(80dvh,720px)}
+}
+@media(pointer:coarse){
+#q,.cmp input{font-size:16px}
+.chip{min-height:40px;display:inline-flex;align-items:center}
+#sf .chip{min-height:36px}
+.btn{min-height:44px}
+nav button{min-height:40px}
+.zc button{width:44px;height:44px}
+.it{min-height:48px}
+.mkr::after{content:"";position:absolute;left:-18px;top:-18px;width:36px;height:36px;border-radius:50%}
+}
+@media(max-width:760px){
+.glass{backdrop-filter:blur(12px) saturate(150%);-webkit-backdrop-filter:blur(12px) saturate(150%)}
+.bg i{animation:none;filter:blur(60px)}
+.card,.pr,.scope{padding:20px}
+.zc{top:auto;bottom:96px}
+#sbtn{display:block;min-height:44px}
+#side{display:none;left:12px;right:12px;top:auto;bottom:72px;width:auto;height:min(60%,460px)}
+#side.m{display:flex}
+#side.m~.zc,#side.m~.sig{display:none}
+#side>.sb:not(#ls){flex:none}
+#sf{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-14px;padding-right:14px}
+#sf::-webkit-scrollbar{display:none}
+#sf .chip{flex:none;white-space:nowrap}
+.lgd{grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 8px;padding:10px 14px;font-size:12px}
+.lgd .mono{display:none}
+#info{left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:62%;padding:18px;transform:translateY(calc(100% + 24px))}
+#info.open{transform:none}
+#info h3{font-size:22px!important}
+}
+@media(max-height:520px){
+.pg{padding-top:calc(84px + env(safe-area-inset-top,0px))}
+.zc{top:calc(8px + env(safe-area-inset-top,0px));bottom:auto}
+.zc button{width:40px;height:40px}
+.lgd{display:none}
+#side{top:calc(76px + env(safe-area-inset-top,0px));height:auto;right:auto;width:min(320px,46vw)}
+#side.m~.zc{display:flex}
+#side.m~.sig{display:block}
+#side>.sb:not(#ls){flex:none}
+#sf{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#sf::-webkit-scrollbar{display:none}
+#sf .chip{flex:none;white-space:nowrap}
+#info{left:auto;right:76px;top:calc(76px + env(safe-area-inset-top,0px));bottom:12px;width:min(340px,46vw);max-height:none;transform:translateX(130%)}
+#info.open{transform:none}
+}
+@media(max-width:640px){
+.pg{padding-top:calc(92px + env(safe-area-inset-top,0px));padding-bottom:48px}
+#ft{padding:0 14px}
+.hero{padding-top:0;gap:18px}
+.stats{grid-template-columns:1fr 1fr;gap:12px}
+.stat{padding:16px 8px}
+.stat span{font-size:13px}
+.rd{position:static;padding:10px 12px 12px}
+.rd span{font-size:10px}
+#osc{height:200px}
+.chat{min-height:0}
+.chh{padding:12px 14px}
+#msgs{padding:14px}
+.chips{flex-wrap:nowrap;overflow-x:auto;padding:0 14px 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips .chip{flex:none;white-space:nowrap}
+.cmp{padding:10px 14px}
+#exp{width:100%;margin:0}
+#lm{padding:12px}
+#lm .glass{padding:20px}
+#lm h3{font-size:22px}
+.toast{border-radius:20px}
+}
+@media(max-width:400px){nav button{padding:8px 9px;font-size:12.5px}}
+@media(max-width:340px){nav button{padding:8px 7px;font-size:12px}}
+.mapbox-credit{position:absolute;bottom:7px;left:7px;z-index:2;line-height:0}</style>
+</head>
+<body>
+<div class="bg"><i></i><i></i><i></i></div>
+<nav class="glass" id="nav">
+<span id="ind"></span>
+<button data-p="home">Home</button><button data-p="map"><span class="lg">Outbreak </span>Map</button><button data-p="protocols">Protocols</button><button data-p="agent">AI Agent</button><button data-p="about">About<span class="lg"> NadiFlow</span></button>
+</nav>
+
+<section class="pg" id="p-home">
+<div class="hero">
+<div class="ht">
+<div class="glass pill rv"><span class="dotl"></span>Simulated sensing · Clinics · Ocean · Air</div>
+<h1 class="grad rv">NadiFlow</h1>
+<p class="rv">Catch new pathogens where they travel — through hospitals, ocean currents and the air — and hand health authorities a ready protocol before an outbreak spreads.</p>
+<div class="rv"><button class="btn p" data-go="map">Open outbreak map</button><button class="btn" data-go="protocols">View protocols</button></div>
+</div>
+<div class="gw rv"><i class="rip"></i><i class="rip"></i><i class="rip"></i><canvas id="gl" aria-label="Rotating 3D globe of outbreaks"></canvas><div class="glass tag">Drag to rotate · tap a dot</div></div>
+</div>
+<div class="grid stats" aria-label="Simulated exercise counts">
+<div class="glass stat rv hv"><b data-n="1326">0</b><span class="mu">Simulated clinics</span></div>
+<div class="glass stat rv hv"><b data-n="842">0</b><span class="mu">Simulated ocean sensors</span></div>
+<div class="glass stat rv hv"><b data-n="1218">0</b><span class="mu">Simulated air sensors</span></div>
+<div class="glass stat rv hv"><b data-n="64">0</b><span class="mu">Regions covered</span></div>
+</div>
+<div class="grid">
+<div class="glass card rv hv" style="--k:#18e6d9"><div class="ic"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg></div><h3>Hospital clinics</h3><p class="mu">Anonymised symptom clusters and lab confirmations flow in from clinics the moment they are logged.</p></div>
+<div class="glass card rv hv" style="--k:#3aa0ff"><div class="ic"><svg viewBox="0 0 24 24"><path d="M2 9c3-3 5 3 8 0s5 3 8 0 3 3 4 1M2 15c3-3 5 3 8 0s5 3 8 0 3 3 4 1"/></svg></div><h3>Ocean sensors</h3><p class="mu">Buoys read current direction and water-borne markers, so we can predict where a coastal pathogen drifts next.</p></div>
+<div class="glass card rv hv" style="--k:#b57bff"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/></svg></div><h3>Air sensors</h3><p class="mu">Air-wave nodes sample airborne particles for pathogen signatures in cities, ports and transit hubs.</p></div>
+</div>
+<div class="glass scope rv">
+<div class="ey mono">SIMULATED BIO-SPECTRAL HARMONICS</div>
+<h3>Ocean Current &amp; Atmospheric Air Wave Oscilloscope</h3>
+<div class="lg2" id="lg2"><button data-w="0" style="--k:#18e6d9"><i></i>Ocean</button><button data-w="1" style="--k:#a45cff"><i></i>Air Wave</button><button data-w="2" style="--k:#2bf08a"><i></i>Clinics</button></div>
+<div class="scr"><canvas id="osc"></canvas><div class="rd mono"><span style="--k:#18e6d9">THERMOHALINE DRIFT: <b id="r0">1.94</b> Hz</span><span style="--k:#a45cff">AEROSOL FLUX: <b id="r1">342</b> virions/m³</span><span style="--k:#2bf08a">PCR CT AVG: <b id="r2">24.8</b></span></div></div>
+<div class="t4"><div style="--k:#18e6d9"><small>Kuroshio Plume</small><b>+1.8°C / Viral +14%</b></div><div style="--k:#a45cff"><small>N. Atlantic Jet Wave</small><b>118 km/h ESE</b></div><div style="--k:#ff2d85"><small>Wastewater RNA</small><b>Mumbai Sector 4 ↑</b></div><div style="--k:#2bf08a"><small>Protocol Latency</small><b>1.4 Seconds</b></div></div>
+</div>
+</section>
+
+<section class="pg" id="p-map">
+<div id="mw">
+<div id="ms"></div>
+<div id="side"><div class="glass sb"><input id="q" placeholder="Search pathogen or location…" autocomplete="off" aria-label="Search signals"><div id="sf"></div></div><div class="glass sb" id="ls"><div id="lst"></div></div><div class="glass sb lgd"><div class="mono mu" style="grid-column:1/-1;font-size:11px;letter-spacing:.1em">SEVERITY</div><div><s style="--k:#ff3b6b"></s>Critical</div><div><s style="--k:#ff8a2a"></s>High</div><div><s style="--k:#ffc21a"></s>Moderate</div><div><s style="--k:#2bf08a"></s>Low</div></div></div>
+<button class="glass" id="sbtn">☰ Signals</button>
+<div class="glass ov sig mono" id="sig"></div>
+<div class="glass ov zc"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zs" aria-label="Switch base map: hybrid, satellite or dark" title="Hybrid: satellite with labels">HYB</button><button id="z3" aria-label="Switch between 2D and 3D map">3D</button><button id="zr" aria-label="Reset view">⟲</button></div>
+<aside class="glass" id="info" style="position:absolute;z-index:6"></aside>
+</div>
+</section>
+
+<section class="pg" id="p-protocols">
+<h2 class="rv"><span class="grad">Response protocols</span></h2>
+<p class="mu rv">Explore sample protocols for simulated signals. Filter by severity, then export a demonstration report.</p>
+<div class="row rv"><div id="flt"></div><button class="btn p" id="exp">Export protocol report (PDF)</button></div>
+<div class="grid" id="prs" style="grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr))"></div>
+</section>
+
+<section class="pg" id="p-agent">
+<h2 class="rv"><span class="grad">NadiFlow AI</span></h2>
+<p class="mu rv" style="margin-bottom:18px">Pick a question, press send, and the agent reads it and answers.</p>
+<div class="glass chat rv">
+<div class="chh"><span class="av"></span><div><b>NadiFlow Agent</b><div class="mu" style="font-size:12px">Automated · answers preset questions</div></div></div>
+<div id="msgs"></div>
+<div class="chips" id="chips"></div>
+<div class="cmp"><input id="inp" readonly placeholder="Choose a question above…"><button class="btn p" id="sd" disabled style="margin:0">Send ➤</button></div>
+</div>
+</section>
+
+<section class="pg" id="p-about">
+<h2 class="rv"><span class="grad">About NadiFlow</span></h2>
+<p class="rv" style="max-width:760px;font-size:18px">“Nadi” means river in several Indian languages — and outbreaks move like rivers: through people, water and air. NadiFlow watches all three flows and turns early signals into action for the authorities responsible.</p>
+<div class="grid">
+<div class="glass card step rv hv"><span class="num">01</span><h3>Sense</h3><p class="mu">Hospital clinics report confirmed and suspected cases. Ocean sensors measure currents and water markers. Air sensors sample airborne particles for pathogen signatures.</p></div>
+<div class="glass card step rv hv"><span class="num">02</span><h3>Detect</h3><p class="mu">Signals are cross-checked against each other. When clinics, water or air agree on an unfamiliar pathogen, the demonstration illustrates how a reviewer might investigate a signal.</p></div>
+<div class="glass card step rv hv"><span class="num">03</span><h3>Respond</h3><p class="mu">The demonstration selects an example protocol from fixed templates. Review it locally or export a sample PDF.</p></div>
+</div>
+<div class="grid">
+<div class="glass card rv hv"><h3>Evaluating the workflow</h3><p class="mu">The exercise illustrates a possible review workflow. Timeliness and community outcomes require independent evaluation.</p></div>
+<div class="glass card rv hv"><h3>One shared picture</h3><p class="mu">Clinics, coastal agencies and city governments see the same map, the same severity scale and the same protocol.</p></div>
+<div class="glass card rv hv"><h3>Demo notice</h3><p class="mu">Outbreaks, pathogens, sensor counts and protocols shown here are simulated for demonstration. They are not medical advice.</p></div>
+</div>
+</section>
+
+<footer class="glass" id="ft"><span><a href="index.html#overview" style="color:var(--c);font-weight:700">Nadi Flow OS workspace</a> · Simulated exercise · © 2026 Stratustal</span><span><button data-l="privacy">Privacy Policy</button><i>·</i><button data-l="terms">Terms &amp; Conditions</button></span></footer>
+<div id="lm" role="dialog" aria-modal="true"><div class="glass"><div class="row" style="margin-top:0"><h3></h3><button class="chip" id="lx">Close ✕</button></div><div id="lb"></div></div></div>
+<div class="toast glass" id="toast"></div>
+
+<script>
+const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)],sleep=t=>new Promise(r=>setTimeout(r,t));
+const SEV=['','Low','Moderate','High','Critical'],SC=['','#2bf08a','#ffc21a','#ff8a2a','#ff3b6b'],SRC={Hospital:'#18e6d9',Clinic:'#18e6d9',Ocean:'#3aa0ff',Air:'#b57bff'};
+const O=[
+['dhk','Dhaka','Bangladesh',23.8,90.4,'Vibrio cholerae O1 variant',4,1840,'Ocean','Coastal water and tidal currents'],
+['lag','Lagos','Nigeria',6.5,3.4,'Filovirus-like haemorrhagic agent',4,212,'Hospital','Direct contact'],
+['sao','São Paulo','Brazil',-23.5,-46.6,'Dengue DENV-3 surge',2,5230,'Hospital','Mosquito-borne'],
+['jkt','Jakarta','Indonesia',-6.2,106.8,'Leptospira coastal cluster',2,640,'Ocean','Flood and coastal water'],
+['bom','Mumbai','India',19.1,72.9,'Novel coronavirus NF-CoV-7',3,970,'Air','Airborne droplets and aerosols'],
+['rtm','Rotterdam','Netherlands',51.9,4.5,'Legionella airborne cluster',1,48,'Air','Aerosolised water systems'],
+['nyc','New York','United States',40.7,-74,'Influenza A H5N1-X',2,390,'Air','Airborne droplets'],
+['nbo','Nairobi','Kenya',-1.3,36.8,'Rift Valley fever strain',3,310,'Clinic','Livestock and mosquito'],
+['lim','Lima','Peru',-12,-77,'Vibrio parahaemolyticus bloom',1,120,'Ocean','Warm coastal currents'],
+['mnl','Manila','Philippines',14.6,121,'Nipah-like henipavirus',3,76,'Clinic','Zoonotic spillover'],
+['hkg','Hong Kong','China',22.3,114.2,'Avian influenza H5N1 reassortant',2,45,'Hospital','Poultry-to-human contact'],
+['pap','Port-au-Prince','Haiti',18.5,-72.3,'Vibrio cholerae resurgence',4,4200,'Ocean','Coastal and river water'],
+['tyo','Tokyo','Japan',35.7,139.7,'Influenza A (H3N2) cluster',2,1850,'Clinic','Airborne droplets']];
+const STEPS={Clinic:['Isolate and cohort confirmed and suspected cases at the reporting facility.','Trace contacts from the last 14 days and notify everyone exposed.','Send samples to the national reference laboratory for sequencing.','Issue a public advisory and start triage screening at nearby clinics.'],
+Ocean:['Close beaches, ports and shellfish harvesting along the current path.','Test drinking water and coastal discharge points; begin disinfection.','Deploy extra ocean sensors downstream of the predicted drift.','Open rehydration and treatment points in coastal districts.'],
+Air:['Raise filtration and ventilation in hospitals and transit hubs.','Advise masks in crowded indoor settings inside the affected zone.','Cross-check air-sensor hits against respiratory admissions at clinics.','Prepare staged travel screening and review the trend after 72 hours.']};
+STEPS.Hospital=STEPS.Clinic;
+const DL=['','within 72 hours','within 24 hours','within 12 hours','within 6 hours'];
+const auth=o=>'Example authority for review: '+o[2]+' public-health team';
+
+/* ---------- routing ---------- */
+const PG=['home','map','protocols','agent','about'];let cur='';
+function go(p){if(!PG.includes(p))p='home';cur=p;$$('.pg').forEach(e=>e.classList.toggle('on',e.id=='p-'+p));
+$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p==p));ind();scrollTo(0,0);
+try{history.replaceState(null,'','#'+p)}catch(e){}
+$$('.pg.on .rv').forEach((e,i)=>e.style.setProperty('--i',i));
+if(p=='home')counters();if(p=='map')initMap();if(p=='agent')greet()}
+function ind(){const b=$('#nav button.on'),i=$('#ind');if(b){i.style.left=b.offsetLeft+'px';i.style.width=b.offsetWidth+'px';b.scrollIntoView({inline:'center',block:'nearest'})}}
+$$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+$$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+function counters(){$$('[data-n]').forEach(e=>{const n=+e.dataset.n,t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/1600);e.textContent=Math.round(n*(1-Math.pow(1-p,3))).toLocaleString();if(p<1)requestAnimationFrame(f)})(t0)})}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2800)}
+
+/* ---------- map ---------- */
+const W=1800,H=725,X=o=>(o+180)*5,Y=a=>(85-a)*5;
+const LAND=[
+'-168 66 -156 71 -141 70 -128 70 -115 68 -95 72 -85 69 -82 66 -93 62 -94 58 -85 55 -82 52 -79 52 -77 58 -78 62 -70 60 -65 60 -61 56 -56 52 -60 50 -66 49 -61 46 -66 44 -70 43 -74 40 -76 35 -81 31 -80 26 -82 26 -84 30 -89 30 -94 29.5 -97 27 -97.5 22 -96 19 -91 18.5 -90 21 -87 21 -88 16 -84 15.5 -83.5 11 -81 9 -77.5 8.5 -80 7.3 -83 8 -86 11 -88 13 -92 14.5 -96 15.7 -101 17.5 -105 20 -106 23 -109 26 -112 29.5 -114.7 31.7 -114 29 -110 23 -112 25 -115 28 -117 32.5 -120.5 34.5 -122.5 37.5 -124 41 -124 46 -123 48.5 -127 51 -131 55 -135 58 -140 60 -148 60 -152 58.5 -158 57 -163 55 -160 58.5 -165 61 -165 63 -161 64.5',
+'-73 78 -60 82 -30 83 -20 80 -20 72 -23 70 -40 65 -43 60 -50 62 -54 67 -58 75 -66 76',
+'-90 73.5 -75 72 -68 70 -62 67 -64 63 -72 63.5 -78 65 -74 68 -85 70',
+'-125 72 -115 73.5 -102 72 -105 68.5 -118 69 -123 71',
+'-77.5 8.5 -72 12 -62 10.5 -57 6 -51 4 -50 0 -44 -2.5 -35 -5.5 -35 -9 -39 -14 -39 -18 -41 -22 -48 -25.5 -49 -29 -53 -34 -57 -35 -57 -38 -62 -39 -65 -41 -63 -42.5 -65 -45 -67 -47 -66 -50 -69 -52 -68 -55 -72 -54 -75 -50 -74 -44 -73 -38 -71 -30 -70.5 -18 -76 -14 -81 -6 -80.5 -1 -79 2 -77.5 7',
+'-9 37 -9 43 -2 43.5 -1.5 46 -4.5 48.5 1.5 50.5 4 52 8 54 8.5 57 10.5 57.5 10.5 54.5 14 54 20 54.5 21 57 24 58 23 59.5 29 60 23 60.5 21.5 63 25 65.5 21.5 65.5 17 61 19 59.5 16 56 13 55.5 11 59 6 58 5 62 14 67.5 20 70 28 71 40 67 33 66 41 66 44 68.5 54 68.5 60 69 68 69 69 73 80 73 87 75 100 77 105 77.5 113 74 128 73 140 72.5 150 71.5 160 70 170 70 180 69 180 65 176 64.5 170 60 163 59.5 163 56 156 51 156 57 163 61 155 60 143 59 137 54 140 52 141 48 135 43 130 42.5 129 37 126 35 126.5 38 122 40 118 38.5 121.5 37 119 35 122 30.5 121 28 117 23.5 110 21 108 21.5 106 19 109 15 108 11 105 8.7 104 10.5 101 13 99 10 100 7 104 1.3 101 3 98 8 98 16 94 17 91 22.5 88 22 86 20 80 15.5 80 10 77.5 8 76 10.5 73 17 72.5 21 68 23.5 67 25 62 25 57 25.5 56.5 27 51 28 48 30 50.5 26 52 24 56 26 59.5 22.5 55 17 52 16 44 12.7 42.5 16 39 21.5 35 28 34.5 31 36 36.5 30 36.3 27 37.5 26 40 23.5 40 22.5 36.5 21 38.5 19.5 41.5 16 42 18.5 40 16 38 15.7 40 12 42 10 44 7 43.5 3.5 43.3 3 42 0 39 -0.5 38 -2 36.7 -5.5 36',
+'-5.5 35.8 -2 35.2 3 36.8 10 37.2 11 33.5 15 32.3 20 30.5 20 32.5 25 32 32 31.2 32.5 29.9 35 26 37.5 21 38.5 18 41 14.5 43.3 12.5 51 12 51 10.5 48 5 41 -2 39 -5 40.5 -10.5 40.5 -15 35 -20 35 -24 32.5 -26 32.8 -28.5 28 -33 20 -34.8 18.3 -34 15 -27 12 -18 13.5 -12 12 -6 9 -1 9.5 4 6 4.3 4 6.3 -2 4.8 -8 4.4 -13 8 -17 14.5 -16.5 19 -13 27.5 -9.8 30 -9.5 32.5 -6 35.8',
+'49.5 -12 50.5 -15.5 47 -25 44 -24.5 43.5 -21 44.5 -16 47 -14.5',
+'114 -22 122 -18 126 -14 130 -12 136 -12 136 -15 141 -12.5 142.5 -10.7 146 -19 153 -25.5 153 -31 150 -37 146 -39 140 -38 138 -35 135 -34.7 131 -31.5 124 -33.5 118 -35 115 -34 115 -30 113.5 -26',
+'173 -35 175 -37 178 -38 175.5 -41.5 174 -39','172.7 -40.5 174 -41.5 171 -44.5 168 -46.7 166.5 -45.5 170 -43',
+'130.8 31 134 34 140 35 141.5 38 141.5 41 140 40 139.5 37 136.5 36.5 133 35.5 130.8 34','140 42 141.5 45.4 145.5 43.5 143 42',
+'-5.5 50 1.5 51 1.7 53 -2 56 -2 58 -5 58.6 -6 56.5 -3 54.7 -4.5 53 -3 51.5','-10 52 -6 52 -6 54.5 -8 55 -10 54',
+'95.5 5.5 98 4 104 -1 106 -3 104.5 -5.8 101 -3 96 2','109 1.5 112 3 117 7 119 5 118 1 116 -4 111 -3 110 -1','105.5 -6.5 114.5 -7.5 114.5 -8.5 106 -7.5',
+'131 -1 138 -1.5 145 -5 150 -10 143 -9 138 -8 132 -4','120 18 122 18 124 13 126 7 122 7 122 13 120 14','-24 65.5 -18 66.5 -13.5 65 -19 63.5','-85 22 -80 23 -74 20 -78 20'];
+const WORLD='M592 687.5l4.6 1.8 2.7 .4 5.3-2.5 4.3-.4 1.5-1.1 .4-1.4-.8-1.1-4.2 0-3.1-1.1-3 0-3.1 2.2-1.2 0-3 1.4zM579.3 636.3l-1.1 1.1 0 3.6 .7 1.1 2 .3 1.1-1.1 .4-2.1-.4-1.5-1.5-1.4zM1768.6 630.9l-2.6 .3-3.9-1.8-2.7 .7-6.1 5.8-1.2 2.5-1.5 1.5-2.7 1.4-4.2 4-5 1.8-6.5 6.1-1.5 2.2 0 1.4 2.6 1.5 2.7 0 2.7 1.1 1.2 1.1 2.3 .3 2.7-.7 1.1-1.4 3.5-2.2 3.4-3.3 1.2-2.5 0-2.5 1.1-1.1 5-.4 4.6-4.6-.4-1.8 3.1-1.9 1.5-2.8zM1624.7 629.8l-.7 1.1 .3 2.1 2 1.8 .7 1.5 0 2.5 2.3 1.8 1.2 3.3 1.9 1.4 3.8-1.1 1.2-1.1 0-1 4.2-4.4 .8-1.4 0-2.2-.8-1.4-2.3-1.5-6.9 .8-3.8-2.6zM1764 598.8l-1.1 .7-.4 3.2 2.7 2.2 0 2.2 3.8 1.8 .8 1 0 2.2 .8 1.1 0 5-1.2 2.2-2.7 1.8-.4 1.5 2 1 4.2 0 1.5 1.5 0 1.4-.7 1.5-1.6 1 .4 2.6 .8 .7 1.1 0 4.6-2.2 3.5-3.2 1.1-1.8 .4-4 3.5-1.1 1.9-1.8 1.5-2.5 0-1.4-1.1-1.5-6.9 .4-2.7-1.1-.8-2.9-1.9-1.4-2.3-.4-2.7-2.5-.4-2.2-.7-1.1-3.1-.7-.8-1.4-2.3-1.8zM1721.4 527l-.3 1.8 .7 1.4 5 5.4 5 2.2 3.5-.4 0-1.1-5.8-5.4-3.8-2.1-1.6-1.8-.7-.4zM1742.2 512.5l-1.2 1.1 0 1.5 1.9 1 1.6-.3-.4-2.5-.8-.8zM1734.5 498.5l-1.2 1.4 0 2.9 1.2 1.4 .4 2.6 2.3 2.5 1.5 0 1.6-2.9-3.1-2.9-.4-4.3-.8-.7zM1148.5 488l-3.1 0-1.9 1.4-.4 2.2-3.8 3.3-.8 3.9-3.1 3.3-1.9 .7-1.5 1.8-2 1.1-2.3-.4-1.5 1.5-3.5 0-1.9 1.8-.4 7.2 .8 1.4-.4 4.4 .8 3.6-2.3 3.6 0 3.6-2.7 3.6 0 1.8 .8 1.4 0 2.6 1.5 1.4-.4 4.7 1.9 1.8 .4 1.8 1.9 1.8 2.7 0 1.6 1.1 1.1 0 3.5-2.9 3.8-.4 1.9-2.5 .8-2.9 0-4.7 1.2-1.8 .3-1.8 1.6-1.4 0-2.2 .7-2.5-.3-3.3 1.9-1.4 .7-4.7 2.3-3.6 0-5 2-2.6 0-3.2 .7-2.2 .4-5.4 .8-2.5 0-6.2-.4-1.4zM1550.3 483.3l0 1.1 3 .7 2.7 0 .8-.3 .4-2.6-1.5-.7-3.9 0zM1666.2 555.8l-.8-2.5-3.4-3.6-.8-1.8-6.5-6.1-2-3.3-2.6-2.2-2-.7-.7-3.2-2.3-4-2.7-2.5-5.8-1.8-1.5-1.8-1.9-1.1-2.3-5.1-.4-3.2-3.5-5.4 0-6.1-1.5-2.2-1.5-.7-2 .3-3.4-1.8-.4-6.5-.8-2.5-2.6-2.5 .3-2.2-.7-2.2-2.3-1.8-.8 0-1.2 1.1 0 4.7-1.9 1.8-.7 2.9 1.9 11.9-1.6 1.8 .4 2.9-1.9 1.4-1.5 2.9-3.9 0-5-1.8-5.7-3.6-5.4-4.7-3.8-4.7 .4-3.2 2.3-1.8 .4-2.5-1.2-1.8-1.2 .3-1.9-.7-3.8 .4-4.6-2.9-5.8 .7-.4-2.2-.7-.7-2.3-.4-1.6 2.2 2.7 1.1 .4 1.1-11.1 4.7-.8 .7-.8 2.5-1.1 1.1-5.8 .7-4.2 2.2-2.3-1.1-4.2-.4-1.5 1.5-2-.4-3 2.2-.4 2.2-3.5 2.8 0 1.8-.7 1.5-2 .3-1.9 2.6-1.5-.8-1.5 .4-1.2-.4-1.9 1.1-.4 1.1 .4 3.6-.8 1.1 .4 1.1-3.1 1.4 0 1.8-1.1 1.1-5 2.2-1.2 1.1-2.6 0-7.3 2.8-2.7 .8-2.7 0-6.9 2.5-9.6 7.6-.8 4.3-1.5 3.2 0 3.7 2.7 3.9 0 1.1-1.6 2.2 .4 3.6 2.3 2.9 0 3.6 .8 1.4 3.4 3.6 0 3.3 .8 1.1 .8 4.3 2.7 2.9 .3 8.3-.7 1.8-1.9 .7-.8 1.1 .4 1.8 .7 .7 2.7 .4 .8 1 1.5 .8 .8-.4 2.3 0 1.9 .7 4.2-.3 5.8-4.4 1.5 0 1.6-.7 8-.3 3.5 1.4 4.6-.7 3.1-2.2 0-1.1 .7-.7 3.9-.7 3.4-2.9 3.9 0 1.5-.7 6.9 0 3.8-2.5 4.3-.8 11.1 .8 1.1 1 1.6 0 3.8 1.5 3.9 0 1.1 1.1 .4 2.5 2.3 1.1 2.7 2.5 0 4 2.3 1.4 1.9-.4 2.3-2.5 1.2-.3 1.9-1.8 1.9-2.9 2.3-.8 .4 1.5-1.2 2.2-1.9 1.4-.8 5.8 .8 .3 1.5-.3 .4-1.5 1.2-1.1 1.9 .4 1.1 1.8 0 2.2 1.2 1.1 1.1 0 3.1 1.4 .4 4 2.3 4.3 4.6 .7 2.3 2.5 5 .8 4.6 1.8 3.1-.4 2.3-3.2 1.5-1.1 .8 0 .8 1.8 1.5 .7 1.5 1.8 1.9 0 3.9-.7 .7-.7 .4-3.3 3.5-.3 1.5-.8 3.1 0 2.7 1.1 3.4-2.1 .4-.8 0-1.4-.8-1.1 .4-3.2 3.9-6.2 1.1-4.7 2.7-2.5 1.9-3.6 1.9-1.4 1.2-1.8 0-1.1 2.3-5.8 1.1-8.7 .8-1.8 0-3.6-1.1-1.4-.4-1.8zM1496.2 472.8l0 1.9 1.9 .7 1.9 2.9 1.9 .7 1.9 0 .8-.7 0-1.5-2.3-2.9-1.5-.3-1.6-1.5-1.9 0zM1500 468.2l0 1.4 1.2 1.1 4.9 1.4 2 0 2.3-1.1 5.3-.3 3.1-1.8-1.1-1.5-7.7 0-1.9 1.1-2 0-2.6-1.4-2.3 0zM1481.2 468.2l0 .7 1.5 1.4 2.3 0 2 .7 1.1 0 1.9-1 4.2 .3 1.2-1.4-.4-1.5-9.2 .4-3.1-.7zM1685 466.7l0 .7 3.1 1.8 .3 .8 2-.4-1.6-2.9-1.9-.7-1.1 0zM1695.3 464.6l-.3 .7 .3 1.8 .8 0 1.2 1.1 1.1 0 .4-1.1-.8-1.1zM1535.7 464.2l-.8-.7-3.8 0-1.2 1.1 0 1.4 4.3 0 .3 .4-.3 1-2.7 1.1-5 .4-.4-.4 .4-2.5-5 2.2 .4 1 1.1 .4 1.9-.4 .4 1.5-5 2.1-4.6 5.5-.3 1.8 1.9 .3 2.7-2.9 4.9-1 1.6-2.2 1.5-1.1 1.6 0 4.6-1.4 3.4-4.4-.8-.7-.7 .4-1.2-.4zM1559.5 461.7l-1.5 0-2.7 2.1-.4 2.9 .4 .4 1.5 0 1.2-2.2 1.9-1.4zM1685.4 461.3l-.4 .4 .4 1.4 .7 .7 1.2 0 .8-1.4-1.2-1.1zM1429 458.1l2.3 4.3 3.8-.4 1.6 1.5 2.3 .7 5.7-.4 5 1.1 2.3 1.1 1.2 1.8 1.9 1.1 3.8 0 2.7-.7 5 .7 1.2 1.1 1.9 .3 1.9-.7 1.5-1.4 .8 0 .4 .7 1.5 .7 1.9 0 2-1.4-.8-1.5-3.5 0-1.5 .7-.4-1.8-.7-.7-2.7-.7-1.2-1.1-2.3-.7-2.7-3.3-1.9-.3-5.4 .3-2.3-1-3 1.4-3.1 .4-3.8-.8-4.3-1.8-10.7 .4zM1574.1 453l-1.2 0-1.9 1.8-.4 2.9-1.1 1.8 .4 1.1 1.5 .3 1.1-.3 2.3-2.9 .8-2.5zM1673.9 452.6l.3 4.4 2 .7 2.6 2.9 .8 0 .8-1.1-.8-2.5-3.1-2.6-1.5-2.1zM1666.2 446.2l-.8-.8-3.8 .8-2.3 2.1-.8 1.8-3.4 2.9-6.2 .7-2.7-1.1-3.4 .4-.8 1.4 5.4 2.6 7.7 .3 2.3-.7 3-2.2 1.6-2.8 3.8-3.6zM1530.3 443.6l.4 .7 1.5 .4 .8 1.5 1.2 0 2.6-1.9-.3-1.8-3.5-1-1.9 .3zM1541.1 442.9l1.5 1.8 2.3 0 1.9-1.4 2.7 0 1.2 .7 0 .7 1.5 .4 1.5-.4 .8-1.1 0-1.8-1.5-1.1-6.6-.3-4.9 .7zM1440.1 438.6l-1.9 1.1 0 1 1.9 1.8 1.2 0 1.1-1.4 0-1.8-.7-.7zM1635.9 435l-2 .3-.7 1.1 1.1 1.8 1.2 0 .7-.7 .4-1.1zM1562.6 441.8l0 .7 3.8 2.9 5-.3 3.1 1.8 3.8 .3 3.1 2.2 2.7 1.1 1.5 1.4 2.7 1.1 .4 1.4 1.9 1.5 1.9 2.5-.4 2.9 .8 2.5-.8 .8-3.1 .3-2.3 1.8-.3 1.5 1.1 1 1.5 .4 3.1-1.1 1.5 0 2.3-1.4 5.4 0 1.9 1.1 1.2 2.1-.4 3.6 2.7 .4 1.1-.7 8.1-1.5 3.5-2.9 .3-2.1 3.5-2.2 6.1 .4 3.1 1.1 .8 4.6 3.8 1.8 2.7 2.6 10.4 3.2 1.1 0 1.5-1.1 0-1-1.1-1.5-3.5-1.8-2.3-2.5-2.6-.4-1.2-1.1-.4-1.4-1.9-1.4 0-.8-1.5-1.4-1.6-.4-1.9-1.4 .4-1.1 3.8-1.1 .8-.7 0-1.4-1.5-.8-1.6-1.8-6.1-.7-1.5-4 0-1.4-2.3-1.4-2.7-.8-4.3-2.9-4.9-.7-3.9-1.8-3.1-2.1-9.2-1.1-2.3-1.8-1.1 0-2.7-1.8-2.3-.4-1.2-.7-1.1 .3-1.5 2.2-2 .7-1.9 1.8-2.3 .8-1.9 3.6-1.9 0-2.3-1.1-1.9-3.3-5 0-3.1 1.5zM1538.4 432.8l-.8 1.4 1.5 .4 .8-1.1zM1498.9 428.8l-2 2.6-.4 4.6-1.5 1.1-.4 2.6-.7 1 0 1.8 .7 .8 1.6 0 1.1 1 1.2 2.6-.4 2.1-1.6 2.2 .4 2.5 .8 .7 1.9 .4 1.2-.4 1.9-2.5 0-2.9 .8-2.5-2-4 0-1 1.6-1.1 2.3 .3 0 3.6 2.7 2.6 1.5 3.6 1.9 .7 .8 1.4 .8 .4 2.6-.4 .8-1 0-1.1-.8-.7 .4-3.6-1.1-1.9-1.9-.7-1.2-1.1-1.5-5.7 0-2.2 1.5-2.5 3.5 .3 1.5-.7 1.1-1.1 0-1.8-.3-.3-3.9 .3-1.1 .8-.4 1.4-2.7-.4-1.5 1.1-5.4 0-1.2-.7 0-2.2-.7-.3zM1555.3 432.4l.4 1.1 3.4 0 1.2 1.1 .3 1.8 1.2 .7 2.7-.7 1.5 1.1 5 0 .4-.7-.4-2.2 .8-3.2-1.6-1.8-2.3 .3-1.1-.7-1.6 0-1.1-1.1-1.2 0-2.3 .7-1.9 1.8-1.1 0zM1525.7 418.7l-.8-1.1-3 3.3-1.6 .7-13.8-2.5-1.9 1.1-1.9 .3-.4 1.1-1.9 1.8 0 .7 3.1 .4 1.5-.7 1.5 .3 5.4-.3 3.8 1.8 5.4 0 4.2-5.1zM1540.3 412.6l-1.2 .4-1.1 1.4-.4 2.5 .4 7.2-1.9 3.3 0 1.8 .7 .7 1.6 0 1.1-.7 1.6-2.5 .4-1.8 1.5-1.5 1.1-.3 1.2-1.5 0-1.8-1.2-1.1-2.6-1.1zM1377.2 398.9l-.4 1.1 1.2 1.8 5.7 4.3 .4 1.1 5.8 5.8 1.5 2.5 0 1.1 3.1 2.1 .7 3.6 5 5.5 1.9 5.7 2 3.6 5.3 6.2 3.9 2.5 1.5 2.2 3.5 2.8 2.6 1.5 1.6 1.8 6.1 1.1 1.2-1.5 0-3.6 .7-1.8-.7-2.1 .4-2.9 2.6-3.6 0-1.1-1.9-1.1-.7-2.5-2-.4-1.5 1.4-3.5-.7-.7-.7 0-2.2-1.2-.7-1.5 0-.8-.7 .4-2.2-.4-4.7-.7 0-2.3-2.8-7.3-4-2.7-3.6-4.2-.4-1.6-1.4-1.1-2.5-2.7-1.1-1.6 0-1.5-2.9-2.3-1.8-1.9-2.5-3.8-1.1-6.6-.4zM1487.3 390.6l-1.9 0-2.3 2.9-3.1 2.9-3 4.7-3.1 .3-1.5 .7-1.9 3.3-3.5 2.9-1.2 1.8-1.9 .7-3.4 0-1.6 .7-2.6 2.9-.4 1.1-2.3 1.8-3.1-.4-3.5 .4-2.3 5 0 1.5 1.2 1.8-.4 4.7 4.6 2.9 .4 5 1.9 2.2 6.9 .3 3.5 1.8 3.4-.3 2.3 2.1 2.3 0 3.9 1.9 4.2-.4 2.3-1.8 1.5-2.9-.4-2.2 .4-3.6 1.6-1.8 1.1 0 3.1-2.5 .4-5.8 1.9-2.1 1.5-.4 1.6-2.2 0-1-2.7-4 0-4.3-1.6-2.9 0-2.9 2-1.1-.4-.7 .4-1.5 3.4-.3 .8-.7 0-1.8-1.9-2.2-5-2.5-.4-2.6zM1301.6 378l-.8 1 0 2.2-2.7 2.9 0 6.1 2 1.1 .3 2.9 1.2 1.1 4.2 .7 .4-1.8 2.3-2.9 0-5.8-2.3-1-.8-2.9-2.3-2.9zM1531.1 378.3l-2.7-1.1-2.3 2.2-3.5 1.1-1.1 1.4-5-.3-5.4 2.9-1.5 1.8-.4 1.8 .4 2.9 .4 .3 4.6-2.9 1.5 0 2.3 1.1 0 2.5 3.5 3.6 1.5 .8 3.5 .3 1.5-.3 1.2-2.2 0-1.8 3-2.9 .8-1.8-.4-4.7zM1501.9 363.9l-1.1 0-1.2 2.2-3.1 3.6-.7 2.1-3.5 4-3.8 2.2-2.3 4.3 0 1.4 2.3 .4 1.9-1.8 .4-1.8 8.1-6.1 1.1-2.9-.4-3.3 1.9-.3 1.2-1.5 0-1.4zM1524.6 362.5l-2 1.8 .8 3.9-1.1 .7-.8 3.7-1.9 0-.8-1.9-2.3 0-.4-2.5-1.1-1.1-3.1 1.5-1.2 1.4-.3 3.3 1.1 0 1.9-1.8 2 .3-.8 1.5 0 1.8-1.5 .7-1.2 1.4 .8 2.2 1.1 .7 3.1-.7 .8-.7 .3-3.6 2.7 1.1 1.2-3.6 1.1 .3-.4 2.9 1.2 1.1 1.1 0 1.6-1.5 .4-4.3 1.9-3.2 0-1.5-1.9-1.1zM1166.1 362.5l0 1.8 .8 .7 3.1 0 .3 .7 2.3-.4 1.6-2.1 0-1.5-3.5-.3-.7-.8-2 0zM1513.4 352.3l-2.3 2.2 .8 3.3 5 2.1 .4 5.1 2.3 1.1 1.5-2.9-.4-5.8-1.5-2.2-3.5-.3zM561.7 335l.3 1.1 2.3-.3 2.4 1 1.5 0 1.9-1.4-.8-1.8-3.8-1.5-3.1 1.8zM508.7 332.9l.4 3.2 1.1 .7 4.6 .8 2-1.5 0-1.1-1.6-1.8-3 .4-2-1.5zM1508.1 330.7l-1.2 0-2.7 2.2-2.3 6.8 0 3.3-1.5 2.1 .4 5.4 1.1 2.2 1.9 1.8 0 1.8 1.6 2.2-1.6 2.9 0 2.1 1.2 1.5 2.7 .3 1.1-2.5 0-2.9-1.1-.7 0-1.1 1.1-1.4-.4-3.6 1.6-3.3-.4-5.4 1.1-4.7 .8-1.1 0-1-1.5-2.2 0-1.1zM530.6 334.7l.7 1.1 2.3 .7 4.3-1.1 1.5 0 2.3 1.1 1.9 0 3.1-2.2 6.9 .7 4.2-.7 1.2-1.1-2.3-2.1-5.4-1.1-4.2-3.6-10.4-.7-1.9 .7-1.2 1.1 1.2 3.6-3.8 1.8zM477.6 315.9l5-.7 3.1-2.5 1.5 .7 4.2-.4 5.8 2.9 5.7-.4 2 1.5 1.9 2.9 1.5 0 3.5 3.6-.4 4 1.1 1 2.3-.3 1.6-2.2 1.5 0 2.7 1.8 5-.7 1.9-2.2-.4-1.4-2.3-1.1-1.5-2.5-1.6-1.1-4.6 0-3.8-2.9-3.4-1.8-5.8-2.2-4.2-.3-5.8-1.8-4.2-.4-4.6 1.1-5 2.2zM509.1 299l-1.2 1.4 .4 4.3 1.9 1.1 .4 2.2 1.6 0 1.1-1.8-1.5-2.6 0-1-1.2-.8-.4-2.8zM1508.1 298.2l-1.6 .4-.7 1.4-5.4 5.8-.4 2.9 .4 .4 0 3.6 .8 1 2.3-.3 3-2.2 1.2-2.9 2.3-2.5 1.1-2.2-.4-2.1-1.5-2.5zM512.9 292.8l-.7 .7 0 1.8 1.5 2.2 1.1 0 .8-.7 .4-2.2-.8-1.1zM504.9 291.4l0 1.1 .7 0 .8 1 2.3-.3-.4-2.2-2.7-.3zM1553.3 255.7l-2.6 2.5-.8 1.4 0 1.5 1.5 1.8 0 1.1-.7 1 .3 2.9 1.2 1.5 1.9 .3 1.9-.7 2.7-2.5 .4-2.9 1.5-3.3-1.9-2.1zM1019.5 247.7l.4 1.5 2.7 .7 .7 1.4 .8 .4 5.4 0 1.5-2.2-3-.7-2-1.1-.3 .4zM1070.6 247.7l-2.7-.3-2.3 1.4-2.7 .4-.8 3.6 .8 .7 3 0 1.6-.7 .8-1.5 1.9-.7 .7-1.8zM1007.2 235.1l0 2.2 1.2 .7 .7 2.1 3.9 1.8 2.3-2.5 0-1.8-2.7-2.1zM915.9 226.1l-1.9 .3-.4 .8 1.5 1 1.2-.7zM947 220.3l-3.1-.4-1.9 2.2 .4 4.7-.8 2.2 1.5 1.4 1.6 0 1.9-1.1 1.5-2.1 0-3.3 .8-1.1-.4-1.8zM1608.2 221.4l-1.5-1.8-2.3 0-3.5 1.8-.3 1.1 .3 6.8-2.3 1.5-.3 2.1-2.7 2.9-3.1 1.5-.8 1.4-3 2.5-3.5-.3-1.5 1.8-2 1.1 0 1-1.5 1.8-1.9 .8-6.1 0-.4 .3-4.3-.3-1.1 .7-3.5 .3-2.6 2.6-3.1 1.8-1.5 1.8 2.3 .7 5.7 .4 .4 1-1.5 2.2 0 1.4 1.1 .8 1.9 0 2.7-3.3-.8-1.1-3-.7 .7-1.4 4.3 .7 .4 2.5 1.5 .4 1.1-.7 .8-1.5-.8-.7-1.9-.4 .4-1.4 1.5-1.1 2.7-.3 1.9 .7-.3 3.2 2.3 1.1 1.5 0 3.5-1.8 .3-1.1 .8-.3 .4-2.2 5 .7 8.4-2.2 1.9-1.8 3.1-1.8 .8-1.8-.4-2.9 1.5-1.8-.4-5.4 1.2-1.4 1.5 0 .8-.7 .4-1.8 1.9-1.8-.4-3.3-2.3-1.1zM946.2 212.4l-1.1 0-1.6 2.1 0 1.1 1.2 1.1 2.3-1.1 .4-1.8zM1634.7 202.3l-1.9-.4-2.7 1.1-1.1 2.2 1.5 1.4 1.1 0 2.7-2.5zM1642.8 197.9l-3.5 .4-1.9 1.1 0 1.1 1.1 1.4 .8 0 3.1-1.8 .8-1.4zM1598.6 214.9l3.1 1.1 1.2 1.1 1.5 0 1.1-1.1-.3-1.8 1.1-.4 1.5-1.4 2.3 .7 2.7 0 2 1.8 3 .4 .8-.8 0-1.4 2.3-1.8 .4-1.5 5.7 .4 1.2-1.1 .4-1.8-.8-.7-1.9-.4-1.9-1.4-7.3-1.5-1.6-2.8-1.1-.4-1.2-1.4-2.3-1.1-1.1 0-1.2 .7-.7 2.2 0 1 1.9 1.1-.4 2.9-.8 .7-1.1 0-1.6 2.2-2.3 0-1.9 3.2-2.3 .4zM1611.3 185.7l-.4 .3 0 4-1.5 1.8 0 2.9 3.1 .7 0-.7 1.5-1.5 1.9 0 1.2 2.2 2.6 .4 .4-2.2-1.1-1.4-1.9-.8-.8-3.6-1.2-1zM233.9 153.6l-1.1 1 0 .8 .7 .3 .4 1.5 1.5 1.8 .8 2.5 4.2 2.5 3.1-.3 .4-2.6-1.9-2.1-1.2-2.9-1.9-1.8zM869.5 150l-1.2-1.1-7.7 .3-1.5 .4-2.3 2.9-3.1 0-1.5 1.4-1.2 2.5 0 2.2 2.3 1.8 0 .7-3.4 2.2-.8 1.4 0 1.8 .8 .8 8 .3 1.6-1.8 4.2-.7 1.5-1.8 2.7-1.4 1.2-1.5 0-4 1.9-1.4 .8-1.4-.4-1.1-1.9-1.8zM951.6 147.4l-.8 1.5 .4 1.1 1.5 1 1.2-1.8 0-1.1-.8-.7zM962.3 146l-2.3-1.1-3 1.8-1.2 1.4 .4 1.9-.8 1.8 1.6 .3 1.5-1.4 .4-1.8 1.1-.8 1.2 0zM506.4 142l-2.3-.3-1.2-1.1-1.5 .7-1.1 1.1 0 1.1-1.2 .7-.4 2.1 .8 .8 4.6-.4 1.5-1.4zM994.2 135.9l-1.6-.4-2.3 2.2-.3 1.1 1.1 1.4 1.2 0 2.3-2.2zM138 134.1l-.8-.7-1.9 0-2.7 2.1-5 1.5-1.1 1 0 2.2 2.3 1.1 3 0 2.3-.7 3.5-2.6zM875.6 130.8l-3.8 3.6-1.6 3.3 0 3.6 1.2 3.2 0 1.8 1.5 1.5 .8 1.8 3 .4 .8 1.8 3.5 .3 1.5 1.1 1.2 2.9 0 2.1-1.6 1.5-3.4-.4-.8 1.1-.4 3.3-2.7 1.4 0 1.1 2.7 1.8 .4 1.8-1.9 1.4-1.6 2.2 0 1.8 .8 .4 1.2-.4 1.1-1.1 1.9-.7 3.9 0 3.8-1.8 1.9 0 1.6 .7 4.6 0 1.5-.7 1.9 0 1.2-.7 5.3-.4 2-1.4 2.7-4.7-.8-2.5-6.5-3.7-2.7-4.6-5-1.8-3.1-5.1-1.9-.7-1.9 0-3.5-2.5 0-.8 3.9-2.9 .3-.7-.3-2.9-5.4 .4-1.5-1.4 1.1-2.2-1.1-1.1-4.3-.3zM1723 129.4l-1.6 0-1.9 1.8-.7 1.8 1.1 .7 2.7-.3 1.1-1.1 0-1.8zM71.6 123.3l-.4-.8-1.2-.3-2.3 0-1.9 .7-2.3-.4-1.1 1.1 0 2.5 1.1 .8 4.2 .7 3.1-2.5zM1001.1 121.8l-3.1 1.5-.4 1 .4 1.1 1.6 .4 2.3-1.8 0-1.1zM560.5 121.4l-2.7 .4-1.1 1.8 .7 1.8 1.6 1.1 3-2.9 0-1.4zM576.2 115l-1.9-.4-1.9 .7-.4 .7 0 1.8 1.9 2.6 1.6-.4 1.1-1.8 .8-2.2zM499.5 112.8l-2.3 2.5 .8 2.2 2.6 .7 1.6-1.4 .7-1.5 0-1.4-1.5-1.1zM490.3 111.3l-4.2-2.1-1.2 1.1-3.4 1-1.2 1.5 0 1.1 .8 1.1 1.1 .3 2.7-.7 2.7 0 2.3-1.4zM507.2 108.5l0 .7 1.9 1.1 1.9-.8 0-1-1.1-.8-2 0zM40.1 108.1l.4 1.1 2.7 .7 5-.4 2.3 1.8 3.4-.7 1.9-1.8 0-1.4-.7-.4-5.4 .4-2.3-1.5-4.6 .4-2.3 1.1zM778.5 97.3l1.5 1.8 1.6 .3 .4 2.2 7.2 .4 5.8 4.3 7.7 2.5 2.7-.3 4.2-1.5 3.8 0 5.4-1.1 4.6-2.5 3.1-.4 4.2-1.4 1.5-2.2-3-3.9-4.6-1.8-3.9-.4-6.5 .7-9.2 0-3.5 .4-3.4 1.1-5.8 .3-5.4-2.9-3-.3-1.2 1.1-1.1 0zM4.4 81.8l0 4.3 1.5 6.5 4.7 5.8 3.4 .3 3.1-1.1 3 .4 1.6 1.1 1.1 0 1.2 1.1 0 1.8 1.1 .7 4.3 .3 5.3 2.9 7.3-2.5 .8-1.1 0-3.9 .4-.4 2.7-.4 2.3 .8 3.4-2.2 2.3-.4 1.2-1-1.2-2.2-5.4-.7-1.5-.8-2.7-2.5-3.8 0-.4 .4-6.1-.4-2 2.5-1.1 .4-.8-1.1 0-1.8-1.1-1.4-6.9-2.9-2.7-.4-3.1-1.4-1.1-1.1-4.3 .4-1.5-1.1-4.2-.7zM1152.3 77.4l-.4-.7-1.5-.3-6.2 1.8-1.9 0-2.3 1.8-.4 1.4 .8 .7 4.6 0 .4 .4 3.4-.4 3.5-2.9zM1795.9 69.5l-.8-1.1-1.5 0-5 1.8 0 .7 1.9 1.5 1.9 0 2.7-1.1 .8-.7zM1757.9 68.8l.4 1.8 1.5 1.4 2.3 0 1.9-1.8-.3-1.1-2.7-.3-.8-.7zM6.7 68.8l0 4.3 .4 .4 7.3-1.1 3.4 0 1.2-.7-.4-2.2-2.3-1.4-7.7-.4zM1759.8 59.4l-1.1-.7-2.7 0-1.9-1.5-2 0-2.3 2.9-5.7 2.2-.8 1.4 0 1.8 1.6 .4 3.4-2.2 1.2 0 1.1 1.8 1.9 1.5 2.3-.4 1.6-1.1 1.1-1.8 1.2-.3 1.1-1.8zM1742.9 57.6l0 .7 2.3 1.8 1.2-.3 1.5-1.5-.4-1.1-1.9-.3zM1761.7 61.9l2.7 1.8 1.6 0 1.1 1.5 1.9 1 3.1 0 1.2 .8 1.9 0 2.7-1.5 2.3 .4 3-.4 1.6-1.4 .4-1.8 3.4-.7 .8-.8-.4-1.8-1.5-.3-1.6 .7-.7 1.8-1.2-.4 0-1.4 1.2-.7 .3-1.8 2-1.5-.4-1.1-1.6 0-.7 1.8-1.6-.3-3.8 .3-3.1 1.5-6.5 0-.8-2.9-1.5-.4-1.9 1.8 .4 1.1 1.5 .8 0 .7-3.5 1.1zM419.3 60.1l-1.2-.7-3.4-.7 .4-2.6-.4-1-10.4-2.2-3.1 1.4-4.2-.3-3.8 1.4-1.2 1.1-.4 1.8-3.4 .4-2.7 2.1-.4 1.8 1.9 1.8 5.4 0 3.9 1.8 3.4 0 3.1 3.7 2.3 0 3.4-1.1 .4-1.1 1.2-.7 5-.4 3.4-3.2zM805.7 50.4l1.6 0 2.7 1.4 2.7-2.1 .3-1.5-.7-1.1-5.8 0-1.1 1.5zM380.5 47.8l-1.1-.7-3.1 .7-1.2 .8 0 1.1 2 1.4 2.7 0 1.1-1.1zM1796.3 46l-3.9-.3-3.8 1.4-5.4 .7-5.3-.3-.8 .7 0 1.1 2.3 1.8 5.4 0 3 1.1 2.3 0 3.9-2.5 2.3-2.9zM1584.8 48.2l.4 1.8 1.2 1.1 1.9 .7 3.4 .4 2.3 1.1 3.1 0 4.2-1.8 6.2 0 .3-.4 4.7 0 3 1.1 1.6 0 5.7-1.5 6.2-2.9 .7 2.2 1.2 .7 5 0 5.3 2.9 6.2-.3 3 1.4 7.3 1.4 5-.3 6.6-2.2 10.3 .4 1.9-1.8-.7-1.5-2.3-1-5.8-.4-6.1 .7-5-1.4-4.2 0-3.9-1.8-6.5 0-1.9 .7-3.5 0-5.7-2.2-2.7 0-3.9 1.1-1.1-1.4-2.3-.8-3.9 0-1.5 .8-5.4 .3-3.8-3.2-2.3 0-3.5 3.2-4.9 0-3.5-2.5-4.6 0-5.4 1.8-1.5 1.4zM413.1 46l0-1.8-.7-1.4-1.6-1.4-3-1.1-10 .3-6.9 2.6-4.2 0-2.3-.4-.8-.7-3.5 0-2.3 1.4 .8 1.5 3.8 1.8 1.6 0 1.1 .7 7.3 0 1.6 .7 2.6 2.5 2.3 1.1 10.4-.7 1.9-1.1zM1246.7 40.6l-1.1-1-2.7-.8-4.3 0-1.5 .8-3.8 .3-1.9 1.5-3.1 0-5 1.8-10-.4-3.4 .4-3.1 1-8.8 0-3.1 1.1-1.9 0-4.6 2.2-3.9 0-1.1 .3-1.2 1.5-3.8 1.8-2.3 2.5-6.5 2.2-1.9 2.5-3.5 .7-1.9 2.9-1.9 1.8-3.1 .7-1.5 1.1-.4 .7 .4 1.9 .7 1 1.6 .8 6.9-.4 1.1 .7-.4 1.5 5.4 1.4 3.1-.4 10.3 .4 2-.7 .7-1.8-1.1-.7-2.3-.4-2.7-2.9-1.2 0-1.1-1.1 .4-3.2 3.4-1.1 3.1-3.2 1.9-.8 2.3 0 2.3-1.8 4.6-1.8 3.9-.3 2.6-2.2 1.2 0 4.2-2.5 6.5 0 2.7-1.1 10.8-.4 2.7-1.8 5.3 1.1 2.3-1.4 3.9 0 2.7-1.8zM1800.5 78.5l-11.5-1.1-4.6-1.8-3.9 .8-4.2 0-3.8-1.5-5.8 0-4.2-1.1-2.3 0-3.4 1.1-2.7 0-2 2.2 0 1.4 .8 1.5-2.7 1.4-5.3-2.5 .3-1.1 2.3 0 1.2-.4 .4-.7-.8-1.1-2.3-.7-6.5 .7-3.1 1.8-6.5-.3-1.5 .7-2.7 0-3.5-1.4-8.4 .7-2.7-.4-2.7-1.4-1.9-3.6-3.5-.8-3-1.4-3.5 0-1.5-.7-22.7 .3-1.5-.7-2.3 .7-3.1 0-3.8-1.8-.8-1.1-2.7-.3-3-2.9-4.3-.4-1.1-.7-5.4 0-2.3-.7-7.7-.7-3.8 .7-11.5-.4-2.3 .8-5.8 0-.4-.4 .4-1.1 7.3-1.8 1.5-.7 .4-1.1-1.5-1.1-3.1-.7-7.7 .4-3.8-1.8-2.3 .3-.8 1.5 0 1.4 2.7 1.8 3.1 .4 3.1 1.1 .3 1-4.6 1.1-5.3 0-1.9 1.1-.4 1.8-1.6 1.8-2.7 0-3-1.1-2.7 .7-3.5 0-3-.7-2.7 .7-4.6 0-1.2 1.5-1.5 .4-3.5-3.3-3.8 0-1.9 1.1-1.2 2.2-1.9 .7-.8 2.1-4.2 0-2.3-1-1.1-1.5-3.5-1.1 .8-1.4 2.7-1.1-.4-.4 .4-3.6-4.3-2.8-2.3 0-2.6-1.1-9.6 .3-1.2-.7-2.3 0-2.7-1.8-4.2-.4-1.9 1.1-1.9 .4-1.2 1.1-.4 2.1-1.9 1.1-6.5 0-.4-.3-5 .3-2.3-1.4-2.3 0-2.7-1.5-2.7 0-2.3-.7-3.4 0-1.2 .7-2.7 0-3.8-1.1-3.8 0-.4-.3-1.6 0-1.5 1.1-1.9 0-2.3-1.5-2.3 0-2.7 1.1-8.4-.7-1.6-.7 .4-1.1 2.3-.4 2.3-1.1 3.5-.3 8.8-2.9 1.1-1.1 .8-1.8-.8-2.2-8.4-3.9-14.2 .3-5.8 1.5-4.6 0-2.7-1.8-2.3 0-1.5-.7-1.5-2.2-3.9 0-2.3-.7-3 0-5.8 1-4.6 0-1.9 1.5-1.9 .4-.4 2.1-.8 .7-2.7 0-1.5 1.1-2.7-.3-8.1 .7-1.5 1.8-3.4-.7-1.2-2.2-3.5 0-1.1 1.1-2.3 .3-3.8-1-2 0-3.4 1-2.3 0-1.9 1.5-3.1 0-5.8 1.4-5.3-.3-1.2 .7-3.4 0-2.3 1.8-2.3 0-1.2-1.1-5.4 .4-1.9 1.4-2.7 0-1.5 1.1 0 1.1 1.1 1.4 2.3 .4 0 .7-1.9 1.1-10.7-.7-4.2 2.1-2.7-1.1-7.3 0-1.9 1.9 0 1.4 1.5 .7 0 1.5 1.5 1 5 .8 .8 .7-.8 1.4-2.7 .4-1.1-1.1-1.9-.4-1.6-1-2.3 .3-3.4-.7-2.3-2.2-2 0-1.9 1.1-4.2 0-1.5 1.8-3.1 0-.8 .4-.7 1.4-.8 0-.8-.7 0-1.1 .8-1.1-2.3-2.1-2.7 .3-.8 .8 0 2.5-.7 .7-2.7 .7-3.1 0-1.5 1.8 1.1 3.3 2.3-.4 1.2 1.5 0 1-2.3 1.5-.4 2.5 .8 1.8 1.5 1.5 1.5 0 .8 .7 .8 2.9-.4 2.1-1.9 1.5-1.6 .3-2.3 2.2-4.6 1.1-.7 .7-1.2-.4 .4-1.4 1.5-1.4 1.9-.4 1.2-1.1 0-.7 1.1-.7 .4-1.8-.4-2.6-2.6-1.8-.8-2.5 0-1.8 1.1-1.4 0-2.9-.3-1.1-1.6-1.4 0-1.5 1.6-.7 1.1-2.2 0-1.8-1.9-1.8-3.5-.7-3.4-2.5-6.9 .3-1.9 2.2-2.3 .7-1.2 1.1-.8 2.2-2.3 1.4-.3 1.4-1.6 1.5-4.2 .4-2.3 1.8-.4 3.2 2.3 .7 0 1.5-.8 .7 .4 1.1 1.9 1.4 3.1 .4 2.3 2.5 1.9 0 .4 1.1-1.5 1.1-4.2-.8-.8-1-2.7-.4-1.9-1.4-4.2-.4-2.3-.7-1.6-2.2-3 0-1.2-.7-6.9 0-1.9-.7-3.9 1.1-3.8-.4-1.5-1.5 0-.7-2.3 0-1.6-1.1-4.6 0-1.1 2.2 1.9 .4 .8 1.1 1.5 .7 2.3 0 2.7 2.5 1.1 0 .4 1.1-1.5 1.4-3.8-.3-1.2-1.5-1.9 0-.8-.7-2.3 .7-6.1-.3-1.6 .7-5 0-1.1-.7-4.6 .3-1.5 .7-3.5-.7-1.9 .7-1.9 0-2 1.8-8-.3-1.9 1.4-2 .4-2.3 1.4-8.4 .8-2.3 1.8 0 1-.8 .8-3 1-4.6-.3-2-1.8 .4-1.5 3.1 0 2.3-1 .4-1.9-.8-1-2.3 0-2.7-1.5-4.6 .4-1.9-.7-1.9 0-1.6 1-.3 1.1 1.5 .7 .8 1.5-1.2 1.1-1.9 .7 1.1 1.1 0 1.1 2.3 .3 .8 .7 0 1.1-1.5 1.5-2.3 .3-1.9-1.4-5-.7-1.6 1.8-1.9 0-1.5 2.1-3.5 0-2.3 .8-1.1 1.4 .7 3.2-1.5 1.1-6.1-.7-1.2-1.8-1.9-.4-4.2 .4-.8 .7 .4 2.2 1.9 1.1 3.1 .3 .4 .4-.4 1.4-6.2 0-1.5-.3-.4-1.1-.8-.4-2.3 0-.7-1.1 0-1.8-.8-1.4-1.1-.7 .3-3.6-.7-.7-3.5 0-1.1-.8-1.2 0-2.7-1.1-.4-1 2.7-1.5 2 0 1.1 1.1 4.2 .7 2.3 1.5 5 0 2.3 .3 2.3 1.1 6.9 .4 2.3-1.1 4.3-.4 1.5-1.4 2.3-1.1 2.3-.4 .8-1.8-.8-1.8-3.1-2.1-5.3-.8-6.6-2.1-2.7-.4-3-1.4-2.3 0-5-1.8-11.1-1.1-3.5-1.8-4.6-.4-3.8-1.1-4.3-2.5-8.4-.3-5.8-1.5-3 0-1.2 .7-5 0-2.7-.7-3.4 .4-3.5 1.1-8 .7-3.9 2.1-3.4 0-4.6-1-3.9 .3-1.1 1.1-.8 1.8-3.4 0-4.3 1.8-1.5 2.2-1.5 0-1.6-1.5-1.9 0-3.4 1.1-1.6 2.9 3.1 .7-.4 2.2-3.1 2.5-6.5 2.5-5.7 4-.8 1.1-.4 2.9-1.1 1.1-5 1.4-2.7 3.6-2.3 1.5-4.6 0-3.1 2.1-3.4 .4-3.1 1.4-1.6 1.5-5.3 2.1-1.9 1.8-1.2 2.2 0 2.2 1.2 1-.4 3.3 1.9 2.5-.4 4 2.3 .4 3.1 2.8 2.7-.7 1.9 0 1.1 .7 3.1 0 1.2-.7 1.1 0 2.7-2.9 4.6 .4 3.1-1.8 1.5 0 1.2 1.1 0 3.9 .7 1.5 3.9 2.9 1.9 3.9 2.7 2.6 .3 2.8 2 .4 1.5-.4 2.7-1.8 1.1-1.4 1.6-.7 1.9 .3 1.5-.3 1.6-1.5 2.3-.7 .4-5 1.1-4.4 2.3-1.4 4.2-.4 1.9-1.1 .8-5-.4-1.8-3-1.8-3.9-.4 0-2.5 1.6-3.2 2.3-2.2 1.9-.7 2.7-2.2 6.5-2.9 2.3 0 1.5-.7 4.2-7.9 1.6-.8 6.5 .8 2.3-1.5 2.7 0 2.3 1.1 1.2 1.1 0 .7-1.6 1.4-3.4 .8-1.6 2.5-3.4 1.4-2.3 1.8-5.4 .4-1.9 1.4-.8 2.6 0 2.1 1.5 1.1 1.2 2.2 0 1.8-2.3 2.1 0 1.9 1.9 1 3.1-.3 2.7 1.8 4.2 .7 3.4-.4 2.3-1 4.3-.4 3.8-1.4 3.5 0 2.6 .7 3.9 0 1.1-.7 2.7 0 .8 1.4-6.9 3.2-1.6 0-3.8-2.1-3.8 0-3.5 1.4-4.2 .4-1.5 .7-1.2 1.8-3.1 .4-3 2.9 .7 .3 3.5-.3 1.1 .7 2.3 .3 .4 1.5-1.5 3.6-1.5 .7-3.1 0-.8-1.4-2.3-1.8-3.1 .7-3.4 2.5 0 2.2-1.2 1.8 1.2 2.5-.4 2.2-1.5 1.1-2.3 0-3.1 1-2.3 3.3-1.5 0-2.3-3.3-3.5-.7-3.4 1.5-3.5 2.5-2.7-.4-2.3 1.8-2.7 0-1.5 1.1-3.5-1.1-.7-.7 0-1.1-2.3-1.4-1.6 0-3.8 2.5-7.3-.4-1.2-1.4-1.5 0-1.5-2.9-1.6-1.1 0-1.1 1.6-1 1.5-2.2 1.9 0 .8-.7 0-1.5-1.5-1.8 0-1.8-1.6-1.1-2.3 2.2-5.3 0-2.7 3.3 .7 3.9 1.6 1.5 0 2.1-.8 1.5 .8 1.4 0 1.5-2.3 1.4-6.2-.7-1.5 .3-1.5 1.5-3.9 0-1.9 .7-1.5 1.5-.4 2.1-3.5 3.6-3.4 1.5-2.7 3.2-4.6 .7-1.2 1.5 0 1.8-1.1 1.1-4.2 .3-1.6 1.1 0 .7-1.1 1.1-3.1-.7-1.9 .4-1.2-.8-1.9 1.5 .4 2.1-2.7 1.8-1.5 0-1.9-1-5.8-.4-3.5 .7 0 1.8 1.2 1.5 3.1 0 1.9 1.1 3.1 .7 3.4 2.5 1.2 2.9 2.6 .7 1.2 1.1 0 2.5-.8 2.5 .4 5.1-1.5 3.6-2.3 .4-1.2 1-4.6-1-4.6 0-1.9-.8-7.3 0-.4-.3-5.7 .3-2.3-1-1.6 0-3 1.4-2.3 2.9 .7 1.4-.4 3.3 .8 1.4-1.1 9-2.3 2.6 .3 2.1 2.7 2.2 0 3.2 .8 1.8 1.5 1.1 2.7 0 1.2 .7 1.1 0 1.2-.7 3.4 .7 1.2 .8 0 2.5 1.1 .7 3.9-.3 2.6-2.2 1.6 0 4.6 1.4 3.1-1.4 3.4-.4 3.1-1.1 7.3-6.8 .7-1.5-.3-1.4-2-1.8 0-.7 5.8-6.2 .8-1.8 .7-.7 4.3 .4 1.9-1.8 3-.4 .8-1.8-.4-6.1 .8-.7 9.6-.8 2.3 1.5 4.6 .3 4.2-2.8 2.7 0 1.2-1.1 .7-2.2 7.7-.4 1.5 .8 .8 1.4 0 2.2 .8 1.1 1.1 0 3.1 3.9 1.1 .4 2 1.8 5.7 2.2 2.7 2.5 3.8 1.4 2.7 2.9 2.3 .4 .8 1.4 2.3 1.1 .8 2.5 .7 .7 0 2.6-1.5 2.1-1.2 0-2.3 1.1-4.2-1.1-1.5 .8-7.3 0-.8 1 1.2 1.8 4.6 .4 2.7 2.2 1.9 .3 1.9 1.5 1.2-1.1 .7-4.3 1.6-1.1 2.3-.4 2.3-1.1 .4-2.9 1.9-2.8-1.6-3.3 .8-1.8 4.2 0 .8 1.1 .8 0 1.1 1.1 .4-1.8-1.2-1.5-1.9-.3-2.3-2.2-4.2-1.1-3.8-2.9-2.3-.3-3.5-2.6-1.1 0-1.2-.7-3.1-5.7-2.7-.4-2.6-1.8 .3-1.1-.3-5 2.3-.8 1.1-1.4 2.7 .4 .4 1.8 1.9 1.8 2.7-.8 3.1 4.7 .7 0 1.9 2.2 6.2 1.8 2.7 1.8 6.9 3.2 1.1 1.5 2.3 1.4-.3 4.7 1.1 3.6 3.1 2.9 0 1.8 6.9 4.4 3.8 0 2.3 .7 1.2 1.1 1.9-.4 2.3 .7 .8-1.1 0-1-1.2-1.1-3.8-1.5-.4-.7 .4-3.2-1.2-1.5-1.1-.3 0-1.5 .4-.4 4.2 .4 1.1-2.2 1.6-.3 1.1-1.1 1.9 .4 5.8-.4 1.9 1.4 4.2-.3 2.7-1.8 4.2 .3 .4-.7-1.1-.7-.4-2.5-2.3-.4-1.2-.7 0-2.5 2.3-2.9 2.7-2.2 .8-4.3 2.3-1.8 2.3-.4 1.5-2.1 0-1.5 3.1-2.2 .4-1.8 1.5-.7 3.9-.3 1.5 2.1 1.1 .7 4.6 0 .4 1.5-1.1 1.1-.4 1.4 2.3 1.5 1.2 2.5 3 0 1.9-2.2 2.3-.3 1.2-1.5-.4-2.5-1.5-1.5 0-1 1.5-1.1 2.7 .3 1.9-1 5-.4 .8-.7 2.7 0 1.1 1.4 0 1.5-2.7 2.5-.4 1.8-1.5 1.1 .4 1.8 1.9 1.8 3.8 .3 1.6 1.5 3.8 0 1.9 2.5 1.6 1.1 .4 2.2 3.4 .3 4.2 2.5 .4 3.3-2.3 2.5-2.7 .4-1.5 1.4-2.3-.3-14.6 .3-1.1-.3-1.6-2.2-4.6-.7-3.8-2.2-12.3 .7-5 3.3-.8 1.1-4.6 0-2.7-1.1-2.6 0-1.2 1.4 0 .7 1.5 .8-.3 1.4-2.3 .4-1.2-1.1-1.9 .7-1.9-.4-4.6 .4-2.3 1.5-.8 1 0 1.1 2.7 1.8 .4 2.5 1.5 1.5-.4 3.6 .8 1.4 1.9 .4 3.1 2.5 2.7 .4 1.9 1.4 .4 1.8 5.7-.3 1.2-2.2 .7-3.2 3.1 .7 3.5 4 .7 .3 1.9-.3 2 1 2.3 0 2.7-1 2.3-2.2 3 0 .8-.7 3.1 0 1.5 1.4-.8 2.5 1.6 2.2-.4 3.6-.8 2.2-3.1 1.4-1.1 5.1-1.2 1 0 1.5 1.2 1.8-.8 3.2-4.6 2.2-3.4 0-2.3 .7-2.3-.3-3.9 1.1-.7 2.5-2 1.4-1.9 0-1.1-2.1-2-1.8-2.6 .3-1.6-1.4-8-5.1-9.6-2.9-6.2-1.1-6.5 0-2.3 .4-1.1 .7-2.7 0-2.7-.7-3.1 2.5-2.7 .4-.7 1.4-1.6 1.1-.7 2.9-.8 0-1.9-1.4-3.1-.8-3.5 0-2.3-.7-7.3 0-3-1.4-2.3-4-2.7-.7-5.4 0-5-5.4-1.5-.7-4.2 0-1.6-.8-.3-1.4 1.1-1.5-.4-2.1-2.3-2.2 0-2.1 1.2-1.1-2.3-2.6-3.5-.3-3.1-1.8-3.4 0-2.7 .7-17.3 0-6.9 1.4-7.7 2.9-4.9 .4-3.1 1.8-6.9 .7-4.6 1.5-5.8 .3-3.4 1.8-1.2 0-1.5-1.8-1.2 0-2.3-1.4-1.1 .3-.8 .8 0 1.4-2.7 2.5 0 2.2-3.1 2.2-1.9 2.1-1.9 .7-1.9 0-1.9 1.1-1.6 1.8-.7 2.2-2.7 2.5-.8 4.4 .8 3.2-1.6 4-2.3 2.1-1.1 .4-.8 1.1-3.4 2.1-3.9 1.8-3 .4-2 1.4-1.1 4.7-2.7 1.5-3.4 3.2-.8 1.5-.4 3.9-3.5 4.4-3 2.1-.4 2.2-1.2 1.4 0 1.8-1.1 1.5-1.5 .3-.8 1.1 .4 5.1 1.9 1.4 .8 0 1.5 1.8-.4 1.8-1.9 1.5 .4 1.4 3 2.9-.3 5.8-.4 1.1-1.9 1.8 0 1.8 .7 1.1 0 2.8-2.3 2.9-1.1 2.9 0 1.8 1.5 2.5 0 10.5 .8 1.1 3 1.1 2 1.8 3.4 0 1.6 2.1 0 1.5 1.1 1.1 2.3 1 2.7 .4-.4 1.8 1.9 3.6-.4 2.2 1.6 1.8 3.1 1.4 2.3 0 1.5 2.6 8 5.4 1.6 1.4 .4 1.5 8.4 3.9 1.5 0 2-1.8 11.9-2.5 3 0 4.3 1.1 1.9 0 2.3 1.4 3 .4 2.7-2.2 5-2.9 3.1-2.9 4.6 0 .4 .4 9.6-.4 6.1 .8 2.3 2.5 1.9 3.6 2.7 2.9 5.8-.4 1.5 .7 2.7-1.8 4.2 0 4.6 2.2 2.3 4.3 0 1.8-2.3 6.2-.4 3.9-1.5 3.6-1.5 8 1.9 3.9 4.6 4.7 2.3 3.3 2.3 .3 1.5 3.7 1.6 0 1.1 .7-.4 1.4 1.6 1.8-.4 4.4 2.3 1.8 1.1 2.1 1.2 4.4 .4 4.3 1.5 2.1 .4 1.8-.4 1.9 .4 2.8 1.5 3.6 0 2.9-1.1 4.4-4.2 3.6-2.3 2.9-.8 1.8-1.9 16.9 1.5 5.1 5.4 7.9 .4 3.3 2.3 3.6 3.4 3.2 1.2 2.2 0 10.8 2.3 8.3 .4 5 1.9 2.6 3 2.5 1.2 2.5 2.7 2.5 1.1 2.6 0 2.5 1.2 2.5 3.8 3.3 .8 1.4 .8 4-2.3 2.9 .3 1.8 3.9 3.6 .7 1.4 2 .4 2.3-.4 1.1 .7 1.6-1 2.3 0 5.7-2.6 3.9 .4 1.1-.7 3.1 0 1.1 .7 5 .7 3.9-1.8 4.6-.3 3.4-1.5 1.5 0 3.1-2.2 .8-1.8 1.1-1 2.3-1.1 2-1.8 2.6-3.6 3.9-3.6 1.5-.4 0-2.2 1.2-3.2 1.9-2.5 2.7-1.5 .7-1.4 0-2.2 2-1.4 .3-1.1-.3-8.3 .3-.7 1.6-1.1 1.9 0 3.1-1.1 1.5-2.2 3.8-.3 1.2-2.2 0-4.7-.8-1.4 0-4.4-1.5-2.5 0-2.1 .8-.8 0-5 1.1-2.2 1.5-1.4 2.7-1.1 4.3-4.7 3.8-3.2 2.3-1.1 2.7-.4 3.1-2.2 1.5-2.5 1.1-1.1 2-.7 1.5-2.1 .4-1.5-.4-6.1-1.5-5.8 1.1-6.8 0-4-.8-1.5-2.3-1-1.5-2.2-.8-2.2 0-2.9-.7-3.2 .4-5.4-2.7-4 0-3.2 3.8-7.2 0-1.9 1.2-2.8 6.5-5.5 8-9 9.6-8.6 2-.8 2.6-2.1 2.3-1.1 11.9-13 2.3-4 .8-3.9 1.2-2.5 4.2-4 3.8-9 .4-2.9 .8-.4 .7-1.4-.3-3.6 1.1-2.6 0-1.4-1.1-1.8-3.5 3.2-3.1 1.8-6.5 0-2.7 1.1-1.5 1.5-9.6 .7-4.6-.7-1.6 1.1-1.5 0-4.6-6.5 .4-1.5-.8-1.4-8.4-7.2-1.9-3.7-1.2-1-6.5-3.3-1.9-4.7-.4-5.4-1.2-2.1-3.4-2.9-3.9-2.2-1.5-5.8-.4-7.5-7.7-10.9-.7-2.9-1.9-3.6-2.7-3.2-.4-2.9-1.9-3.2-5.4-5.8 .4-2.2 .7 0 3.5 3.6 1.9 .4 1.6-1.5-.4-2.8 1.1-1.5 1.2 .4-.4 4.3 5.7 5.4 .8 2.9 3.9 4 1.5 2.5 .4 3.6 1.9 1.1 1.1-.4 3.5 2.2 2.3 6.8-.4 6.5 1.9 2.2 2.7 .7 5.4 5.1 2.3 5.7 1.9 1.5 1.6 2.5 1.9 1.8 1.9 4.4 0 9.3 .4 1.1 1.5 1.1 0 4.3 1.5 2.2 2.7 1.4 2.7-.7 .8-1.4 2.7-.4 1.5-1.8 5 0 5.8-2.9 6.5-1.8 3-2.5 2.3-.4 2.7-1.4 5-.7 1.6-1.1 1.9-3.6 1.9-1.5 3.1-.3 3.8-1.8 3.8-.4 3.9-3.6 8.4-5.4 2.7-2.5 1.2-5.1 2.6-2.2 1.2-2.5 3.1-2.5 1.1-2.5 0-1.8-2.3-2.2-1.9-.7-2.3-2.5-1.2-.8-5.7-.3-2.3-2.2-.4-4.7-1.5-2.9-1.2-.3-4.2 2.5 0 1.8-1.5 1.1-2 2.9-1.1 .3-1.5-.3-2.3 1-1.6-.7-5.4 .4-2.3-.4-1.1-.7-.4-1.4 2.3-1.1-.8-1.5 .4-3.6-1.5-1.1-1.2 .4-1.9 1.8 .4 .7-.4 1.1-1.1 0-.8-.7-.4-3.3-2.3-3.9-4.2-4-.4-1.8-3.8-4 0-3.2 2.3-2.2 2.3-.7 4.2 0 1.5 .7 2.3 5.1 2.7 2.9 .4 1.8 1.9 1.4 2.7 .4 1.9 1.1 1.6 2.5 3 0 3.1 1.4 4.6-.3 1.5 .7 1.6 0 2.7-1.1 1.1-2.2 1.6 .4 1.5 2.2 .4 3.6 2.7 2.1 2.3 .8 1.5 0 2.7-1.1 2.3 1.4 7.3-.3 3.4 1.8 1.9 0 2.4-1.5 8 0 .4-.3 3.4 0 8.9 1.4 1.5 1.1 .4 1.1 2.3 1 .4 1.8 3.8 4 2.7 1.5-.4 2.1 .4 .7 1.9 1.1 2.7 4 2.7 1.4 2.3 2.9 2.3 .7 4.6 0 1.9 1.1 .4 2.6-.8 .7 0 1.4 2.3 2.2 1.6 2.9 .4 6.5 1.5 3.2 .4 2.9 1.5 1.4 1.2 2.2 0 1.4 1.5 1.9 1.2 2.5 .3 3.2 1.6 2.2 .7 4.3 3.1 2.2 1.5 3.6-.3 2.2 1.5 1.8 .8 4.3 4.2 4 2.3-1.1 0-1.1 2.3-1.8 1.9-2.9 1.2-.7 .7-1.8 2.3-1.5 .8-4.7-.4-3.9 2.3-1.1 .8-1.8 0-2.5-.8-2.9 0-7.2 1.2-1.8 3.8-1.8 1.9-1.8 2.7-1.1 3.5-3.3 6.9-5 5.7-5.8 3.9-1.8 2.7-2.2 3.4-6.1 3.1-1.1 5.4 0 1.5 .7 6.5 0 .4 .4 6.1-.4 1.6 1.1 1.5 2.9 3.5 2.2 1.1 5 2.3 1.1 2.3 2.2 1.9 3.2 0 2.5-1.5 4.4 0 3.2 1.2 1.1 3.8-.4 5.4 .4 2.7-.7 1.5 1.4 .8 2.5 2.6 2.9 .8 1.8 2.7 3.3 1.1 4 0 4.6-1.5 6.2 0 4.3-1.5 3.6 .7 4 3.1 .3 1.2 1.1 .4 2.5 4.2 4.7 .7 1.5 0 3.6 .8 1.4 0 4.4 4.6 6.5 3.1 2.1 1.9 2.2 1.2 .3 2.6 3.3 1.6 .7 2.3 0 0-1.1 .7-.7 0-2.2-.7-1.4-3.1-2.5 0-1.5 1.2-2.1 0-1.8-1.2-2.2 .8-2.2-1.2-2.5-5.7-3.6-2.7-2.5-2.7-.7-2.3-1.5-.8-1.1 0-2.1-1.1-2.6-.8-4.3-1.9-1.8-.8 0-1.1-1.4 0-3.6 1.5-4.7 0-2.2 1.5-.7 .8-1.1-.4-6.1 1.2-1.1 2.3 0 .7 2.9 1.2 1.1 3.4 0 1.6 1 1.1 0 .4 1.8 2.3 .4 .8 .7 1.1 4.7 1.6 0 1.5 2.5 4.2 .8 1.6 1.4 .4 1.8-.8 .4 0 2.1-1.2 .8-1.1 2.5 .7 .3 3.1-.3 1.6-2.5 1.9-.4 1.9-1.5 1.5 0 1.2-1 2.3-4.4 6.9-2.5 .4-2.2 1.9-1 .4-1.1 0-3.6 .7-2.2-2.3-2.5 .4-1.5 1.2-1 0-2.2-1.6-2.5-.3-2.2-1.6-1.8-.7 0-.8-1.1-3.9-2.5-.7-2.2-2.3-.3-.8-.8-.8-3.6-4.2-3.9 0-5.1 1.9-1.4 1.6 0 2.3-2.9 1.9-.7 1.1-1.1 .4-1.5 1.2-.3 1.9-2.2 5.4 .4 .7 1.1 2 .3 0 2.5 1.1 1.5 0 1.1-1.5 1.4-.8 0-.4 1.1-3.4 2.5-.4 1.8 .4 1.1 3 2.2 2.7-.8 2.7-1.8 .4-1.8 3.1-2.8-.8-2.6-2.3-.7 0-2.9 .8-1.1 1.9-.7 2.3-1.8 3.1-.3 1.5-.8 3.1 .4 1.9-1.1 2.7-.4 1.5-1 .8-1.8 4.6-.4 5.7-2.9 2.3-2.5 3.1-1.1 5-4.3 .8-1.5 1.5-.3 3.1-2.9 .7-3.3 2.3-2.1 1.6-.7 .7-1.8 5.4-5.1 .4-1.4 1.5-1.8 0-1.1 1.2-2.2 0-2.9 1.1-3.2-.3-3.6-2.4-2.2-.3-1.4 .3-3.7-.3-3.2-.8-1.4-1.5-1.5-1.2-.3-1.1-1.5-8.5-.3-.4-1.5 3.1-2.5 1.9-2.9 2.7-.7 2.3-1.8 5-.4 1.5-1.1 .8-2.1-.8-.8-1.9 .4-1.1-.7-1.6 0-2.7-2.9-4.2 .7 0 1.5-1.1 1-.8 0-.4-3.2-2.7-.7-1.5-2.2-1.5-.4 0-.7 2.6-.3 .8-.8 .4-3.2 .8-.7 1.9-.7 2.7 0 .4-1.1 1.1-.8 1.5 0 1.2 .8 0 1.8-1.2 .3-.3 .8 1.1 1.4-.4 1.1 .4 2.9 4.2-.8 1.2-.7 .8-1.8 1.9-.7 3-2.2 3.5 0 4.2 3.6 .4 6.9 1.5 1.1 2.3-.4 2 .4 0 5 .3 1.1 1.6 1.5 0 .7-1.2 1.4-1.5 0-.4 2.5-.8 1.1 .4 2.2 1.6 1.1 1.1 0 5-2.2 1.1-1.1 4.3-.3 3-1.1 1.6-2.9-.4-2.2 .4-4.3-2.3-2.2-.8-3.2-1.5-1.1-.8-1.1 0-1.1-1.1-1-1.2 0-1.9-1.5 0-2.5 1.9-1.4 3.5-.4 2.3-1.1 2.6-2.5 .8-5.4 1.9-.7 2.7-2.2 .8 0 1.9-2.5 1.5 0 2.3-2.2 .8 0 1.2 1.1 .3 1.4 2.7 0 1.2 .7 5.4-1.8 1.5-1 2.3-2.9 1.5-.7 2.3-2.9 2.3-.8 2-1.8 3-1.4 2.7-2.9 .8-1.8 6.9-7.2 1.5-2.9 2.7-1.8 1.2-3.2 .3-5.1 2-3.2 0-1.8 1.1-1.1 1.5 0 3.5 2.1 .4 1.1-.8 2.9 .4 5.1-1.2 1.8 0 1.8 2.7 2.1 1.6-.3 1.5-2.9 3.8-1.5 1.2-1.4 .4-3.6-2.3-1.1 0-3.6-1.9-2.2-.8-2.1 0-1.5 1.5-2.9 0-1.8-1.9-1.8-.4-1.1 .4-1-.8-2.2-1.5 0-1.1 .7-.8 2.5-1.9 1.1-1.2 0-1.1-.7-3.9 0-1.1-1.1-.4-2.1-4.6 0-.4-.4-2.7 0-.8 .4-1.9 2.8-1.5 0-.8-.7-2.7 0-.7-2.9-1.9-1.8-3.9 .4-.4-.4 .4-1.8 1.9-1.4 2-.4 1.9-1.8 1.9 0 1.9-.7 3.8-3.2 5-2.6 4.6-4.7 2.7-.7 4.2-3.2 2.7 0 2-2.2 4.6 0 1.5 .7 8.4 0 4.6-.7 2.3 1.1 6.2 .3 3.1-.7 1.9-2.9 5 .4 2.3 1.8 1.9 0 .4 1.1 1.9 1.4 2.7 0 1.9-.7 1.9 .4 6.5-.4 3.9 1.1 1.1-3.3-1.1-1-1.6-.4-.3-1.4 1.1-1.1 4.2-1.1 1.2-1.1 3.1-1.4 1.5-3.6 1.9-.4 3.5 0 3 .7 6.2-.3 1.5 2.8 0 1.8 1.5 .8 2.7-1.1 1.9 0 3.9-1.8 1.1-1.5 3.5 0 1.1-1.4 0-1.8 1.2-1.8 3.4 0 .4 2.2-.7 .7-.4 1.8-1.9 1.4-.8 1.5-1.5 .7-1.6 0-5.7 2.5-9.2 6.1-3.1 1.5-4.6 3.6-1.9 0-3.9 1.1-1.5 1.8-.4 2.1-5.4 2.9-1.1 3.6 0 6.5 .7 2.2 1.6 1.4-.4 3.3 1.5 1.4 0 2.2 1.2 2.2 .4 4.3 .7 .7 2.3 0 2-2.5 1.1-.7 2.7-.4 1.9-1.8 2.3-4.3 3.5-.4 .7-1.1 .4-2.9 1.2-1 2.7-.4 1.5-1.4 4.6-2.2 1.2-2.2 0-3.6 .7-1.1 .8 0 1.5 1.5 1.9-.7 1.2-2.6-1.9-1.4 0-.7 1.5-3.3-5.4-1.8-.3-1.1 .3-1.4 1.6-1.4 1.9 0 1.5-1.1 .8-2.2 1.9-2.2 1.9-.7 1.9 0 3.9 1.5 1.1-.4 1.2-1.4 1.9 0 1.5 1.8 2.3 .3 2-1.8 .3-1.1 2-1.4 5.7 0 1.6 .7 1.9 0 1.9 2.9 3.1 0 1.5-3.2 1.9 0 5.4-2.6 3.4-2.9 2-.3 2.7 .3 3.8-1.8 1.1-1 2.7-.4 4.6 .4 2.3-2.9 3.1-.4 1.2 .7 1.9-.3 2.3 .7 1.5 2.2 3.1-.4 1.1-2.2 0-2.5-3.4-2.2-2.7-3.2-2.7-.4-.8-1.4 .4-.4 1.6 .4 5.7-.4 2.7-1.1zM1154.2 190.7l3.1 .7 3.8 4 0 .7-.7 .8-3.9 .7-.7 1.4-3.1 2.9-1.2 2.5 3.9 2.2 2.7 2.5 1.5 .7 1.5 2.2 .4 1.8 3.5 1.5 2.7 .3 2.3 3.3 0 1.8-.8 .7-3.9 0-.7 1.1 0 1.4 1.1 2.2 3.9 4.3 0 1.4-1.2 2.6 0 1.8 1.2 1.8 0 2.9-3.1 1.8-.4 .7-1.9 0-2.7-1.1-5 0-3.8-2.5-4.2-.4-4.3-2.5-1.5-3.2 0-1.5 2.3-2.9 0-2.1 1.9-2.2 2.3-.7 .8-1.5-.8-1.1-2.7-.7-1.1-1.1 0-1.8-.8-1.4-3-1.4-2-1.9-2.7-4.3-.3-6.1 .7-1.5 2.7-2.5 6.9-3.2 1.9 0 2-.8 1.5-2.5zM964.6 130.1l2.3-1.8 2.3 0 .8 .7-.4 2.6-1.9 1-2.3-.7-.8-.7zM1050.6 117.8l1.5-1.8 3.1-.3 5.4 2.9 2.7 .3 .7 .7 0 1.1-2.7 3.3-3.4 1.8-2.3 .3-1.2-1-.7-3.7-2.7-1.4zM1073.2 115.3l3.5-2.1 1.5 0 .8 1.8 .8 0 2.7 2.5 0 1.1-2 2.1-1.5 0-1.5-1.1-.8-1.4-1.9 0-1.6-1.4zM370.9 36.7l-.4 1 .4 1.5 2.7 2.2 3.1 .7 1.9-.7 1.2-1.8-2.4-2.6-2.6-1.4-2 0zM285.3 43.5l0 1.5 3.1 1.4 6.2 0 1.5 .7 2.3 0 4.6-2.1 .4 2.1 1.9 .7 6.9-.3 .4 2.2 2.3 1.4 7.7 0 1.9 .7 2.3-.3 1.1 1.4 2.7 1.1 11.9-.4 1.6 1.1 3-.4 2.3-1.8 2.3-.7 12.3 .4 7.7-2.9 2.7-2.5 0-.8-1.6-1.4-8 .4-3.1-.8-5.7-3.9-4.6 .3-2.7 1.1 0 1.5 .7 .7-.4 1.1-4.9 0-2.3-1.1-3.9 0-1.9-1.1-.8-1.1-3.4 0-.8-1.4-1.9-1.5-3.1 .4-1.5 .7-2.7 2.5-.8 0-.7-2.5 2.7-3.2-.4-1.5-3.5 .4-3.4 1.8-4.3 0-4.2-1.1-2.7 0-3.8 2.5-5.4 1.1-2.7 2.2-4.6-.7-1.5 .7zM313.7 45.7l0-.7 1.2-.8 1.5 .4 0 .7-1.1 .7zM354 32l-1.9-1.1-2.7 0-5 1.1-6.9 0-2.3-.7-2.3 0-3.4 2.1-3.9 .4-1.1 1.4 0 1.5 1.9 0 .4 .7 5.4-.7 1.5 2.5 2.7 .7 3.4-.3 5.4 .3 2.7-1.1 3.8-2.5 2-1.8zM1397.9 35.2l1.9 .4 3.9-1.1 5.3 .7 4.3-1.8 11.9 .4 1.1-.4 1.9-1.8 .4-1.1-3.4-.7-6.9 0-2-1.1-2.3 0-1.1-1.1-4.2 0-2 .8-3.8 3.6-4.6 1.1zM370.5 28.7l0 1.5 2.7 1.4 1.6 1.8 3.8 .4 1.2 .7 4.2-.4 3.4 2.6 1.6 .3 6.5-.3 1.5 .7 3.9 0 2.6-1.1 1.2-1.1-3.1-2.9-4.6-.7-2.3-1.4-7.3-2.2-3.8-.7-5.4 .3-5-.7-1.9 .7zM396.6 25.5l.4 1.8 3.5-.4 3 1.5 2.7 0 2.3-2.2-.7-1.4-6.2-1.1-4.6 .7zM1034.1 24.4l-5.4-1.4-3.4 1.4-3.1 0-2.7-1.1-5.4-.7-2.3 .7-3.8 0-.4 .4-2.7 0-.7-.7-11.2 0-2.7 1.4-4.6 0-.3 .4-5.4-.4-2.7 2.2-1.2-.4-.3-1.4-3.1 .3-3.5-.3-1.1 1.4-1.2 0-.7-.7-11.5-.4-1.6 1.1 0 2.9 3.9 3.6 7.2 .7 2.3 1.1 2.7 2.5 1.6 2.6 1.1 .7 1.6 0 2.3 1.1 4.9 1 5.8 .4 2.3-1.4 .8-2.2 1.1-1.1 2.3-.7 3.5-3.6 6.9 .3 .4 1.8 1.1 .4 1.6 1.4 1.5 .8 2.7-.4 2.3 1.5 3.4-.8 3.1-1.4 1.9 0 0-1.5-3.4-1.8-1.6-2.1-4.9-.4-1.2-.7 0-.7 1.2-.4 1.9 .7 3.8 0 3.5-1.1 9.6-.7 3.4-2.9zM999.9 27.6l1.2-.3 .4 1.1-1.2 .3zM1167.3 22.2l-3.5-.3-3.8 1.8-.4 .7 .8 1.1 3.4 1.1 1.5-.8 2-2.1zM1356.1 26.2l0 .7 6.5 1.5 4.2 0 2-1.8 2.6-.4 .4 1.4-.7 .4 0 .7 2.6 1.8 7.3-.3 .8 1.1 6.1 0 1.6 .7 8.4-.4 2.7-2.5 .8-1.5 0-2.5-.8-1.1-1.5-.3-3.5 1.1-2.7-.4-1.9 1.8-1.1 0-2.3-1.4 .3-1.5-1.1 0-2.3-1.4-1.5-2.2-3.1-.7-9.2 0-1.9 .7-3.5-.4-1.2 .4-3 3.6-3.5 1.5zM1155 21.9l-1.9-2.9-1.6 0-2.3 1.4-7.3-.3-1.1 .3-5.4 5.1 0 1.1 9.6 .3 2.7-2.5 3.1 .4 2.7-.4 1.1-1.1zM1193.7 24.4l1.2 1.1 2.7 0 2.3-1.1 1.5 0 1.9 1.1 2.3 0 2.7-2.5 .4-2.2-1.5-1.1-1.9 0-2-1.4-4.2-.4-1.9 1.4-.4 1.5-3.1 2.5zM1194.9 17.9l-1.2-1.1-1.9-.7-3 0-4.6 1.8-3.5-.4-4.6 .4-5 1.8-.8 1.1 0 1.4 .8 .8 5 1 3.8 2.6 2.3 0 2.7-1.1 3.5 0 1.1-1.8 4.2-3.3zM1209.5 18.3l.7 1.8 .8 .3-.8 2.9 1.2 .7 2.7 0 2.3-1.4 6.5 .7 1.2-.3 1.9-2.2 0-1.8-1.6-1.1-7.2 0-3.1-2.5-1.9 .3zM67.7 80l-2.3 2.8 .4 1.8 2.3 1.1 4.2-.3 3.1 .7 2.3 1.1 1.9 2.5 1.2 .4 0 .7-16.5 2.1-4.6 1.9-1.2 1.8 0 1 1.6 1.1 5 0 1.1 1.1 1.9 4 11.2 0 1.9-1.1 2.7-.4 6.5 .4 1.1 .3 2.3 2.6-.3 1.4-3.1 1.1-1.9 0-1.2-.7-2.7 0-2.3 1.1-1.5 0-1.5-1.1-2 0-2.7 1.1-3.4 3.2-2.3 3.3-.8 2.5 .4 2.1 3.1 1.5 .4 .7 .7 0 1.6 1.5 .7 1.8 1.6 1 4.2 1.5 7.3 0 1.5 1.1-.4 3.2 1.9 1.5 5.4 0 5.4-1.1 2.7 1.4 2.7 0 1.1-.7 1.2 0 .7 1.1-.3 2.5-5.8 4.3-1.5 .8-4.6 .7-4.3 2.1-2.7 .8-2.6 0-6.9 3.6-3.1 .3-2.7 2.2-.8 2.2 4.3 .3 6.1-2.9 5.4-.7 1.5-.7 .8-1.1 3.4 .4 5.4-2.2 6.1-.4 6.2-3.6 1.5-1.4 4.2-1.8 6.2-4 5.3-2.1 1.6-1.5 .7-1.4 0-1.5 2-1.1 1.9-2.1 1.1 .3 .4 2.9 2.3 1.5 3.9-.4 4.2-2.2 2.3 0 5.7-2.5 3.1-3.2 1.9-1.1 5 .3 4.6 3.3 2.7 1.1 6.9 0 2.3 .7 9.6 0 13.4 4 5.4 2.9 3.5 3.6 5 2.8 4.6 4.4 1.9 0 .4-.7 .7 0 1.2 1.4 1.1 4.3 2.7 2.2 1.9 .7 2 0 2.3-2.1 .7 0 3.5 2.1 4.6 5.1 1.5 2.9 2.3 2.5 4.6 1.4 5.8 5.4 0 1.5-1.5 .3-1.2 1.1 0 1.8 1.9 2.5 4.3 2.6 4.9 1.1 2.3 1 2 2.2 2.6 1.4 1.6 4.7 0 5.1-.8 4-.8 12.2-.7 2.2 0 5 1.5 5.8 0 4.3 1.6 2.9 3.8 3.6 3.4 6.2 2 2.1 3.8 6.2 3.1 2.9 5.3 2.8 5 1.1 4.3 4 2.3 4 3.8 4.3 1.1 2.2 .4 2.8 1.6 3.6 2.7 2.9 1.5 .8 2.3 2.1 .4 7.2 1.5 1.8 1.9 1.1 3.9 1.1 1.9 1.8 3.1 7.2 1.1 1.8 3.1 2.9 5.7 2.5 1.6-.3-.4-2.2-5.8-6.5-9.2-17.7-8-9.3-.8-1.5 .4-2.1 4.6 0 2.7 2.5 1.5 5 3.1 4.4 9.9 8.6 3.9 6.9 4.6 2.5 2.3 2.2 1.9 3.6 4.2 3.9 2.7 1.8 4.2 5.8 0 3.3-.7 1-.4 3.7 1.5 1.8 3.1 1 1.9 1.8 2.3 1.1 3.9 2.9 7.6 2.9 9.2 4.3 8.9 2.2 3.4 1.8 7.7 .4 2.3-.8 3.8 0 3.1 1.1 3.1 1.8 7.3 5.8 6.1 2.9 1.5 1.4 3.1 1.5 6.9 1.4 3.1 1.5 5.4 4.3 1.5 2.9 3.5 4.3 .3 2.2 .8 .7 12.3 6.1 6.5 2.5 4.2 2.9 1.2 0 1.1-1.1 .8-2.8 1.5-1.5 1.2 0 1.9-1.1 1.9 .4 .8 .7 3.5 6.5 .3 2.2 1.2 1.4 0 6.2 1.1 2.5 0 5.4-1.9 3.2-4.2 3.6-1.9 4.7-5.4 4-1.5 2.9-3.1 12.6 1.5 2.2 2 1.4 .3 1.8-5.3 3.6-.4 3.6 1.5 3.3 1.2 .7 .7 1.8 3.1 2.9 1.9 3.6 .8 3.3 2.3 3.2 1.5 3.6 1.2 1.1 10 18 2.6 3.3 3.1 5.4 5.4 5.4 14.6 6.9 5 5.4 1.5 3.6 0 5-3.1 22-1.1 16.3-3.5 15.1-.4 17.7-1.1 3.6-2.3 2.2-5 9.4-2.3 16.2-1.5 5.8 0 2.5-.8 1.8 0 4.7 .8 1.1 1.9-.8 2.3-3.2 1.1 .4 0 1.4-.7 1.8-4.3 4-1.1 4.3-3.8 5.8-.4 1.8 1.9 2.5 0 1.1-3.5 3.6-.4 6.8 1.2 2.6 2.3 2.1 .8 1.8-.8 2.2 0 1.8 .8 1.8 1.1 1.5 1.9-.4 .8 .7 .4 2.2 1.5 1.8 0 1.4 2.3 2.9 1.6 .7 5.7 .4 4.2 4 5 .3 2 .7 3 0 6.5-2.1 3.1 0 1.9 .7 2.3 0 2.3-1.4 0-1.1-1.1-1.5-2.3-1-2.7 0-3.8-1.5-3.5-3.2-1.5-2.2-3.5-1.1-.4-1.4 2-1.8 1.1-2.6 .4-5.4 1.1-.7 2.3 0 1.6-1.8 1.1-3.6 3.1-.4 5.8-5 .3-1.5-.3-2.5-2-1.8-3-.3-2.7-1.5-.4-2.5 .4-1.5 1.5-1 2.7 .3 2.7-1.1 3.4-4.7 0-5 2.3-3.6 0-3.3-.7-3.6 .7-.7 2 0 3.4 1.1 4.2-1.1 2 0 1.5-1.1 .4-1.1 .4-5 2.6-2.9 4.7-.3 4.9-2.2 4.3 0 2.7-.7 3-2.9 .8-1.5 3.8-3.2 .8-1.8-.8-4 1.6-1.4 .3-1.5 3.5-2.1 7.7-1.1 2.3-2.5 2.3-4 4.6-5.1 1.9-3.6 3.8-1.1 2-2.1 1.1-2.5 2.3-2.9 1.9-4.4 4.6-2.8 .8-1.8-.4-10.1 1.9-2.9 2.7-1.1 1.6-3.3 3-1.4 2 0 8-5.1 6.5-2.1 5.4 .3 1.2-1.4 4.6-3.3 1.5-2.1 .8-3.6 1.9-3.3 .4-2.1 4.2-8 1.1-3.2 .4-10.5 .4-.3 0-2.9-.8-2.2 .4-4.3 4.6-6.9 5-4.7 .4-1.1 3.5-3.6 6.1-5 1.9-3.3 .4-5.7-1.1-4.7 0-3.3-.8-3.2-1.6-1.5-9.5-.7-3.9-4.7-1.5-.3-3.9-3.3-1.1-.3-4.2 .3-2.3-1.1-5-.3-5-1.8-4.2 .3-2-1.8-2.3-.7-1.1-2.2-2.7-2.1-6.9-3.3-3.5 .8-1.9-.4-.7-1.4 0-2.6-.8-1.8-3.5-3.6-.7-2.5-4.6-5.1-3.5 0-2.7-1.8-1.1-5.7-1.6-1.8-2.6-1.1-6.2-4.4-3.8 0-5-2.1-4.6 0-1.2 .7-5-.4-2.3-1.8-.3-1.4-3.1-2.2-3.5-3.9-1.5-.4-1.9-2.5-1.6-.4-.7-1.8-1.6-1.4-3-1.8 0-1.1 1.1-1.1 0-.7-2.3-2.2-2.3 2.2-3.1-.4-1.9-2.5-14.2 2.9-3.4-1.8-6.6 1.1-1.9-1.1-1.5-2.9-5.4-1.5-3.1-3.2-1.5 0-1.1 1.1-.4 2.5-1.9 1.8-3.1 .4-.4-1.8 2.3-1.8 0-1.1-1.1-2.2-1.6-.7-4.2 4.3-3.5-.3-3.8 2.1-3.4 .4-2 .7-1.5 1.5 0 1.8-4.2 4.3-1.2 2.9-2.3 2.1-1.5 0-1.5-.7-1.6-2.5-2.7-1.8-8.4 .7-1.5 .7-1.2 1.1-.8 2.2-1.1 .3-5-3.9-3.5-1.8-5.3-6.2-.4-3.2 1.1-1.8-.7-4.7 .7-1.1 .8-6.5 .8-1.8-.4-2.2-1.5-1.4-.4-1.1-1.2-1.1-3.8 .4-3.5-1.1-3 0-3.1 1.5-5.8-1.1-5.3 0-.4-.4 0-2.1 1.5-.8 1.5-2.1-.3-6.9 1.1-1.4 1.5-.8 .8-1.4 0-1.8 .8-.7 0-4 3.8-3.6-.4-2.5-3.4 .3-4.2-.7-4.6 1.1-2.4 2.2-1.5-.4-1.9 1.4 .4 5.1-.8 1.1-3.1 1.8-1.5 1.8-4.6 .7-1.9 1.8-3.5-.7-.7 .7-3.9 .4-2.3-2.6-6.9-1-1.5-1.5-.4-4.3-1.2-.7-1.1 0-2.3-3.3 .4-3.9-3.5-3.7 1.9-8.6 0-5.4 1.6-.7 .4-.8 0-5.4-1.2-3.6 0-1.8 2.3-2.2 5.4-2.5 1.9-.3 2.3-2.2 2.3 0 2.3-1.8 2.3-.7 3.8 0 2 1.8 4.2-.4 1.5 .7 3.1 0 2.7-1.1 2.7 0 1.9-1 .8-1.5 0-1.8 1.9-.7 2.7-.4 5.7 .4 1.9-.7 2.3 0 2 2.1 1.9-.3 3.4 1.4 2.3 0 1.6-1.1 1.1 0 1.9 1.1 .8 1.8 1.2 1.1 1.9 .7 0 2.9 .7 2.2 .4 4.3 3.1 5.4 3.1 1.8 .3 2.9 .8 1.5 .8 .3 1.9-.3 .8-.8 .7-2.5 .4-5.4-1.5-3.6-.4-6.1-1.9-3.3-1.6-1.1-.7-1.8 .4-5 1.5-3.6 4.6-4.7 5.4-3.3 5.7-4.3 2.7-2.9 4.6-2.2 3.1-2.1 .8-4.3-2-2.2-1.5-.7-.8-1.8 .4-6.9 1.2-2.2 1.5 .4 0 1.1-.8 .7 0 2.2 2.3 1.8 .8 0 1.6-4 5.3-8.7 2.3-1.8 3.1-1.4 6.9-1.8 3.5-1.8 .7-1.8 0-2.5 1.6-4.4 3.8-2.8 6.9-1.1 6.1-2.2 .8-1.4 1.6-1.1 4.2 .3 2.3-1.8 1.5 0 .4 1.1-4.6 2.9-1.9 2.9 0 2.2 1.9 1 1.5-.7 2.3 0 1.2-1.1 3-.7 4.3-2.5 3-.4 5.4-2.1 3.1-2.9 3.8-.7 .8-1.9-1.2-1 .4-1.8-.7-.8-2.3 .4-4.3 3.6-1.5 0-.8-.7-.4-1.8-1.5-.7-5.4 .3-1.5-1.1-.8 .4-3-.4-.8-.7 0-.7 1.1-1.1-.3-1.4-.8-.7-3.1 0-1.1-.8 0-.7 5.3-1.4 1.2-.8 .4-1-2.7-2.6-5.8 0-1.9 1.1-1.1 0-2.3-1.1-.8-1.4 2.7-2.5 2.3-1.1 5 0 2.3 .7 25.7-.4 1.9-1.4 3.5-1.4 1.5-2.2 1.9-1.1 5 0 .4 1.1-2.3 2.2-2.7 5-3.5 2.5 0 1.5-1.9 1.4-.7 1.5-2 .7-.3 1.1 .3 1.8 3.1 1.4 1.5 0 2-1.1 4.2 0 3.8 1.1 3.1 0 .4 2.2 1.1 .7 1.2 0 1.9-1.4 1.9-.4 .8-1.4 1.5-.4 .8 2.9 1.5 .7 .8 1.1 1.1 0 1.6-1.1 1.9-.4 .8-1-.4-3.3-1.6-1.4-3.4-.8 .8-2.5 0-3.2-.8-1.5-2.3-1.8-1.5-.3-6.6 .3-2.7-1.1 0-1 1.2-1.5 0-1.8 1.9-1.4-.4-.7-1.5 .3-2.3-.3 0-.8 3.8-3.6-.4-6.5-1.5-1.1-4.6-.3-1.1-1.1-.4-2.5-1.2-1.5-3 0-2.7-1-4.6-.4-2.3-1.8-3.5-1.5-1.9-2.5-3.1-6.5-4.6-3.9-2.3-4.4-3.8-2.1-1.6-3.6-1.1-1.1-1.2 0-1.9 2.1-2.7 1.1 0 1.5-3 3.9-2.7 1.1-1.2 1.1-5.4-.4-3.4-2.9-3.1 0-1.1-.7-.4-5.4 .8-2.2-.8-1-6.2-.8-2.6-2.5-5-1.4-3.5-2.9-6.1-.4-3.1 1.1-9.6-2.2-1.5 0-.4 .8-2.3 .7-1.9 1.8-.4 1.4 .8 11.2-1.6 1.8-1.9 1.1-.4 2.2 2.7 2.5 4.2 .7 .4 1.1 1.5 1.1 .8 5-1.5 4-1.2 1.1-5.7 2.5-4.3 .4-1.5 1.8-.4 1.4 1.2 1.1 1.9 .4-.4 4.3 .8 1.4 .4 2.9-1.2 1.5-1.5 .7-1.2 1.8-1.9-.4-3.4-2.1-.8-1.5 0-3.9-.4-.4-2.7-.4-.4-.7-1.1-.4-1.2-2.8 0-5.8-6.9-1.5-10-.3-3.4-2.2-4.2 .4-1.2-.4-1.9-2.1-2.3-1.1-1.2-1.5-1.9-.7-4.6 .4-5-2.2-7.6 0-3.9-3.2 .4-2.9-1.2-1.5-6.9 .4-.7-.7 .4-1.8-.4-4.4 1.5-3.2 1.2-1.1 1.5-.4 3.4-3.9 3.9-1.5 2.3-2.9 3.1 .8 1.9-.8 1.1-1 .8-1.8 1.1-.4 2-2.2 8.4-.3 5.4-4 .4-2.2 1.1-.3 1.6-2.2 1.1 .4 0 2.1-1.1 2.9-2 1.8-1.1 2.2 2.3 1.1 2.7 .3 1.5 1.5 3.1 .7 .7 .7 2.7-.7 1.9-2.5 2.4-.4 0-.7 1.1-1.1 3.8 0 1.2 1.5 5.7 2.1 2.4 0 .3-.7 2-.7 .7-.7-.7-1.5-1.6-.7-1.9 .4-4.6-4.4-3.1-.3-4.6 .3-2.3-2.5-2.7 .4-.7-.8 0-1 .7-.8 2.3-.3 .8 .7 2.3-.4 1.2-1 4.2-1.5 1.1-1.4 2.7-1.5 1.2-3.2-1.2-1.1-.4-2.9 .8-.4 1.1-2.1-1.9-1.8-2.3 0-1.5-1.8 .4-1.1 6.9-1.5 2.7 0 1.9 1.5 1.9 2.9 2.3 1.1 10-1.5 1.9 1.5 1.5 .3 1.6 1.5 2.3 .3 2.3 1.1-.4 1.1-7.3 0-.8 .3-2.6 3.3 .3 1.8 1.6 1.4 7.3 0 2.3-1 2.3-1.8 .4-3.3 9.2 1.1 1.9 1.1 0 1.1-1.6 1.8-5.7 2.5-1.9 2.9-1.9 1.8-1.6 .7-5.7 .7-6.9 0-3.9 2.9-.4 .7 .4 2.2 2.7 1.1 3.5-.4 2.6-1.1 3.5 0 4.2 1.5 7.3-1.1 2.7 1.1 1.1 1.1 2.7 .3 2.7 2.5 1.2 2.2 8.8 .4 4.6 2.5 1.2 0 7.2 2.5 5-.7 1.2-1.1-2.3-3.2 .4-1.1 .7 0 2.7 2.2 1.9 .3 1.2-1.4 1.1 0 3.9-3.6-.8-2.6-3.8-2.1-3.1-4-.8-.4-4.6 .4-2.3-1.8 0-2.5 .8-1.5 5.4 .8 3 2.8 3.5 1.1 .8 .7 4.6 1.1 1.9-1.1 2.3-2.8 4.6-2.2 1.5-2.2-1.5-2.1-3.5-1.5-8-.7-.8-.7-2.3-.4-1.9-1.8-3.1-.7-5.3 .3-2.4-1.4 0-1.1 2.7-2.1-1.9-4-3.8-2.2-1.9-2.1-9.6-.4-7.3-3.2-6.6-1.5-4.6-.4-4.6-1.8-2.3-1.8-5.7-1.4-2.3 0-.4-1.1 1.5-.7 .8-1.1-.8-1.4-1.1 0-1.2-.8-5 .4-1.1-.7-4.6-.4-2.7 1.1-5.4 1.1-8.8 0-2.7-.7-6.9 0-5.8 2.5-1.5-.4 .4-1-.4-1.1-2.7-.8-6.5-.3-8.1 3.2-1.9 1.8-1.5 3.6 0 3.3 1.9 4 2.7 1.4 5.4 .4 6.1 2.5 2.3 0 4.2 1.1-.4 1.1 .8 2.1-.4 1.8-4.6 2.5-1.9 2.9-2.3 0-3.1-2.9 .4-3.2-.8-1.4-3.4-.8-4.6 0-3.1 2.2-1.1 0-.4-1.1 1.1-1.1-.4-1.8-3.4-.7-3.8 0-.4-.3 .4-1.5-.4-2.2-1.6-.7-2.3-2.1-.4-1.1-2.3-1.5-.7-1.4-3.5-.7 .4-1.1 2.3-.4 1.2-1.8 6.1 0 2.3-2.1 1.2 0 1.9-1.8 2.7-.8-.4-1.8-3.1 0-1.5-.7-3.9 .4-1.1-1.1-3.9 0-1.5 .7-2.3 0-.4-1.1 1.9-.7 2-2.5-.4-2.6-1.9-.7-.4-1.1 .4-.3 3.8 0 .8 .7 .3 2.9 1.2 2.5 1.9 1.5 11.1-.4 3.5 1.4 2.7 0 3.1-1.4 3.4 0 2.7 1.1 16.1-.4 1.6-.7 11.5 .4 5.3-2.2 2.3-2.2-1.1-2.1-3.1-1.1 .4-1.5 5.4-.3 3.8-1.5 5-5.4 1.5-.7 7.7-1.1 2.3-2.9 5.8-3.2 13.8-2.5 2.7-1.1 .7-1.1 2.3-1.1 2.7 0 3.5-1.8 8.4-2.5 2 .3 2.6-1.4 6.9 0 .4 1.1-2.7 1.4-5.7 .4-2.7 .7-2.7 2.5 .4 1.1 2.3 .7 1.5-.3 6.6 .3 .3 1.5-2.3 1.8-3 .3-5.8-1.4-4.6 0-9.2 1.8-1.5 .7-5.4 0-3.5 1.8-1.9 1.8 1.2 2.6 .7 .3 6.9 .7 .4 1.1-1.9 1.5 .4 1.4 3.4 0 2 .7 2.7 2.6 8.8 .3 3-.7 5 0 2.7 .7 20.4 0 2.7 .7 6.1 .4 5.7 3.6 5 1.8 1.2 2.2 4.6 4.7 .8 1.4 .3 4 1.2 2.5 3.1 2.5 1.9-.3 3.4 .3 0 .8-3 2.1-.8 3.6 0 2.2 .8 .7 4.2 1.5 2.7 .3 5.4-1.1 3-2.5 1.2 0 1.1 1.5 .4 2.1-1.1 1.5-5.8 0-3.5 1.8-2.3 2.5 .4 5.8 4.2 5.7 0 1.8 3.9 2.9 1.1 2.2 .8 3.6 5.4 3.6 7.3 6.1 8 4 3.1-.7 3.8 0 3.9 3.6 3.4 .4 2.3 1 4.3 .8 2.3-2.2 1.1-2.2 0-2.5 3.1-4 0-3.9 2.3-1.8 2.7-.8 2.3-2.1 1.1-2.5 .4-2.9 2.7-2.6 7.3-2.8 6.9 .7 2.7-.7 2.3 0 2.3-1.1 3.4-.7 3.1-1.9 5-5.4 3.8-1.4 2-1.5 5.3 .4 .4-.4 5 0 1.5-.7 11.5-.3 .8-.8 3.9-1 2.3 0 3.8-1.5 1.5 0 4.2-2.1 2.7-.4 2-1.1 .7-2.9 5 0 1.9-2.1-1.1-4.7-2.7-.8-1.5-1.4 0-.7 4.2-.7 1.1-1.5-.4-2.5 2.3-1.4 3.1-.4 1.6-1.5 2.3-1 1.9 0 2.3-3.3 0-.7-2.7-1.1 1.1-3.6-.3-1.8 1.1-.7 1.9 0 .4-1.1 2.3-2.2-.4-2.9-4.6-1.8 .4-2.5-1.9-.3-2.3 1-2.3 0-1.5-.7-.4-1.8 4.2-2.5 4.6-.7 2.7-2.6 5.4-.3 5.7-4 1.5-.3 5.4 .3 3.1-1.4 6.1-.8 1.6-1.4 .7-1.8-2.3-1.1-5.7 0-.4-.3-3.5 .7-1.1-.4-7.3 .4-1.2-.7-5.3 .7-2.7 1.1-12.3-.8-4.6 .8-5.4 3.2-3.4 .4-.4-.4 .4-1.4 3.4-.8 1.6-1.4 0-1.8 .7-1.4-1.1-1.1-3.5-1.5-1.9 .7-1.5 0-3.9-1.4-5.7 .7-3.5-2.1-3.1-.4-2.6-1.1-3.5 .7-8.8 0-.4-.3-28.8 .3-3.8-.7-15-.3-3.1 1-3 2.9-1.2 0-2.7-1.8-5 .4-5 1.8-3.8 0-1.5-.7-5.8 0-5 2.9-.7 1.8-4.3-1.5-3.4 .4-3.5-2.2-3.4-.7-5.4 0-3.4 .7-2 3.3-5-1.1-5.7 .7-7.7-1.1-22.6 .4-4.3 2.5-3 1.1-1.6 1.8-8 .3-1.6 .8-1.5-.8 0-1.4 1.9-1.4 6.9-.4 1.6-.7 1.9-1.8 .4-1.1-8.1-.4-1.9-1.8-5.4-.7-5 .4-3 1-3.9 0-2.3-1-14.6 0-1.1 .3-6.1-1.1-15.8 .8-5-1.1-4.6 0-2.7 1.1-8 0-.4-.4-9.2 .4-3.1 .7-5 2.9-5.7 0-8.9-1.1-4.2 1.4-3.4-.3-3.1 1.1-3.8 .3-2 1.1-4.6 0-2.7 1.4-1.1 0 1.9 2.2 4.2 1.5 5.4 0 3.1 1 3 0 2-1 1.9-.4 .4 1.1-2.7 2.5-2.3 0-2.7-.7-5 .7-3.5-.7-5.7-2.9-5.8-.7-4.2-1.8-7.3 0-3 .7-5.8 2.9-1.5 2.1 0 1.8 1.5 1.5 3.8 1.8 5.8 .3 1.9 3.7 1.5 .7 7.7 .3 3.5 .8 5.7 0 .4-.4 5 .4 4.6-1.8 3.1 0 .4 1.4-.8 2.5-1.2 1.1-2.3 .7-5.7-.3-2.3-1.5-2.7 0-1.9 1.1 0 .7 5 1.8 4.6 3.3 3 .7-.3 1.1-1.6 0-3-.7-7.3-3.3-3.1-.7-3.1 0-4.6-1.8-3.1-3.3-3-.3-1.6-.7-2.6-3.3-5.4 .4-5-2.2-3.8 0-3.1 1.5-.4 2.5 1.5 2.1 7.7 1.1 0 .7-2.3 1.9 .4 2.1 2.3 1.1 3.4 .4 2 1.4-.4 1.1-1.9 0-2.7 1.8-.8 1.8 .4 1.1 2.7 1.1 5.7 0 2.3 1.4-.3 1.1-3.9 .7-1.9 1.4-.4 5.5 2.7 1.4-.4 2.2-2.3 1-.8 1.5-2.3 0-1.1 1.4 .8 5.1 .7 .7 2.3 .4 1.2 1.4 4.6 0 1.5 1.1-.7 2.9 1.1 1.4 0 1.8-.8 .7-3.8 0-2.3 2.2-.8 0-.7-1.4 0-1.1 2.6-1.5-.7-2.5-.8-.7 0-1.1-1.9-1.4-1.9 0-3.1-1.5-3.8 0-1.2 .8-1.1 0-2.3 2.5-2.3 0-.8 .7 .8 2.5 4.2 0 .4 .4 0 1.1-3.5 2.1-1.9-.3-2.3 .7-4.2 0-.4-.4-8.5 .4-1.1-.7-5 0-3.5-1.8-1.5 0-1.5-1.5 .4-1.1 1.1 0 2.7 1.5 1.9-.4 6.9 .4 3.9-1.1 1.5-2.9 3.1-2.9-1.2-2.1-.7-.4-8.1 .4-.8-1.1-3.4-.4-1.6-.7-1.1-1.1-.4-2.5-1.2-1.1-1.1-2.5-1.9-1.5 0-1 1.5-1.5 1.2-2.5-3.1-1.5-5 0-3.8 1.5-4.6 .4-1.6 1.4 0 2.5-1.1 .4-2.3-1.8-2.7-1.1-2.3 0-3.9 1.8-2.3 0-3.8-1.4-5.4 0-2.7 .7-3.8-2.5-6.5-.8-3.5-2.5-4.2-1.4-5.7 0-.4-.4-11.2 .4-3-1.1-3.1 0-3.5-1.1-3.8 .4-1.1 1-1.2 0-3.1 1.5-1.9 1.8-.8 2.9-5.3 3.9 0 2.2 .7 1.1 7.3 .3 1.6 1.9 3 1.8 8.5-.4 4.6-1.8 5.7-4.3 3.1 .3 .4 1.1-2.7 2.5 1.2 .8 1.9-.4 1.9 1.4 1.5 2.6 2.3 1.8 .8 3.6 5 1.1 8.4 0 6.9 4.3 3.9 1.4 6.9 0 8.4-2.5 4.6 0 .4 1.1-.7 .7 1.9 3.6-1.2 .4-1.1-1.5-3.5-.3-15.7 0-6.5-1.5-1.2-2.1-1.9-1.1-4.2-.7-8.9-.4-16.5-4-13-.3-1.2 .3-.7 1.1-.8 0-1.1-2.2-1.2-1-3.8-.4-2 .7-1.1 2.9-1.5 .7-2.7-1.4-2.3-3.3-5.4-.7-.4-.7-3.1 0-1.1 1.8-1.5 0-1.2-.7-3.8 0-4.6 2.1-8.5 1.5-1.1-.4-14.2 0-3.9 1.8-3 .8-5.8 0-4.6-2.6-8.4 0-10-2.5-16.1-.4-.4-.3-10 .7-6.5-2.5-9.6 .3-3.5-1.4-11.5 0-7.7-2.2-4.6 0-5.3 2.6-10-.4-5.8 2.9-5.7 .3-3.5 1.8-1.1 1.5-3.1 2.2-2.3 .7-8.1 0zM497.2 212.7l0 .7-3.1 1.9-2.7 3.2-5.7 .7-1.6-1.4 0-1.5 .8-.7 1.9-.3 1.6 .7 2.3-.7 1.5-1.5 3.5-1.4zM505.2 206.2l2-1 1.1 0 1.9 1.8 0 .7-1.5 1.1-1.5 0-2-1.8zM472.6 196.1l1.2 1.5 0 1.1-1.6 1.4-2.3 .4-3 2.1 .7 11.2-2.7 3.3-1.1 .3-2.7-2.1-1.1-2.2 0-1.8 1.9-2.5 0-7.3 1.9-2.1 3.8-2.2 1.6 0 1.5-1.1zM481.8 194.7l2.3 0 1.2 1.1 3.1 1.1 2.6 2.1 .4 .7-.4 2.9 .8 1.8 0 2.6-.4 1-1.5 1.5-1.9 .3-1.2-1-.4-2.6-2.3 0-1.9-1.4-.4-2.5 .8-2.9-2.3-2.2 0-1.4zM492.6 194.3l1.1 0 3.1 1.8 1.2 2.2 0 1.8-1.2 1.1-1.1 0-1.2-.7-3.1-3.3 0-1.8zM453.1 185.7l2.6-1.5 2.7-2.5 3.1-.4 2.3 1.1 4.6 1.1 1.2 2.9 3.4 .4 1.5 1 .4 2.2-1.1 1.4-1.9 .8-8.1 0-5.4-4-3.8 .7-1.5-2.1zM455.4 175.6l.7-.8 1.6 0 .7 .8 0 1.4-.7 .7-2 .4zM391.3 107.7l1.1 0 1.6 1.5 0 .7-2 1.8-.7 0-2-1.4 0-1.1zM471.9 92.9l.7 1.1 0 1.1-2.7 1.8-.7 0-.4-2.1 2.3-1.9zM81.2 90.8l1.1-.4 3.1 1.5 .8 .7 0 1.1-.4 .3-2.3-.3-2.3-2.2zM359 87.2l1.6 0 1.1 1.4-.4 2.5-1.5-.7-1.2-2.1zM362.5 80.3l3.8-1.8 2.3-.3 2.7 .3 2.3 1.1 .8 1.4-1.2 .4-7.6-.7-2.7 .7zM772.7 70.6l1.2-1.1 2.3-.7 4.2 2.5 .8 1.1 .8 0 .3 1.1-.3 .3-6.2 0-2.7-1.8zM468 60.5l1.9 .3-.3 2.9-.8 0-1.2-1.4zM503.7 60.1l1.5-.3 4.3 .7 .4 1.1-2.7 1-1.6 0-1.9-1.4zM494.5 44.2l-.4 1.1-7.3-.3-9.6 1.8-5 0-7.3-1.1 .4-1.1 7.7 .4 2.3-1.1 6.5-1.1 3.5 0 1.5-.7 4.2 .3zM467.6 35.6l1.2-1.1 1.9 .4 1.2 2.1-1.2 1.1-1.1 0-2-1.8zM476.5 23.3l3.4-1.8 2.3 0 2.3 1.8 0 .7-1.9 1.8-4.6 .4-1.5-1.8zM504.1 19.7l.4 1.8-.8 .7-2.3 .4-1.9-.4-.8-.7 0-1.1 1.9-1.1 2.7-.3z';
+const CUR=['-81 25 -79 30 -74 36 -66 41 -55 44 -40 48 -28 52 -20 56','122 20 126 26 132 31 140 35 148 38 158 41 170 44','40 -12 42 -20 38 -28 30 -34 22 -37 12 -36','-72 -40 -75 -30 -77 -20 -81 -8 -85 -2 -92 -1'];
+const pth=(s,z)=>{const n=s.split(' ').map(Number);let d='';for(let i=0;i<n.length;i+=2)d+=(i?'L':'M')+X(n[i]).toFixed(1)+' '+Y(n[i+1]).toFixed(1);return d+(z?'Z':'')};
+let map,inited=false,selI=-1,spin=true,is3d=false,bm=0;
+const BM=[['HYB','Hybrid: satellite with labels'],['SAT','Satellite'],['MAP','Dark map']];
+const TS={sat:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',lab:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',dark:['a','b','c','d'].map(s=>'https://'+s+'.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'),dem:'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'};
+let mapboxEnabled = false;
+const tileUrl = kind => location.origin + location.pathname.replace(/[^/]*$/, '') +
+  'api/basemap?kind='+kind+'&z={z}&x={x}&y={y}';
+function mapStyle(){const zs={type:'FeatureCollection',features:O.map((o,i)=>({type:'Feature',properties:{i,c:SC[o[6]],r:5+Math.sqrt(o[7])*.28},geometry:{type:'Point',coordinates:[o[4],o[3]]}}))};
+const credit='<a href="https://www.mapbox.com/">Mapbox</a> · <a href="https://www.mapbox.com/about/maps/">© Mapbox</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://apps.mapbox.com/feedback/">Improve this map</a>';
+const raster=kind=>({type:'raster',tiles:[tileUrl(kind)],tileSize:256,maxzoom:18,attribution:credit});
+return{version:8,projection:{type:'mercator'},sources:{sat:{type:'raster',tiles:[TS.sat],tileSize:256,maxzoom:18,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'},lab:{type:'raster',tiles:[TS.lab],tileSize:256,maxzoom:18},dark:{type:'raster',tiles:TS.dark,tileSize:256,maxzoom:18,attribution:'© OpenStreetMap contributors © CARTO'},dem:{type:'raster-dem',tiles:[TS.dem],tileSize:256,encoding:'terrarium',maxzoom:14},...(mapboxEnabled?{sat:raster('satellite'),lab:raster('hybrid'),dark:raster('dark')}:{}),zones:{type:'geojson',data:zs}},
+layers:[{id:'bg',type:'background',paint:{'background-color':'#040a13'}},{id:'sat',type:'raster',source:'sat',layout:{visibility:mapboxEnabled?'none':'visible'}},{id:'dark',type:'raster',source:'dark',layout:{visibility:'none'}},{id:'lab',type:'raster',source:'lab'},{id:'zones',type:'circle',source:'zones',paint:{'circle-color':['get','c'],'circle-opacity':.3,'circle-blur':.8,'circle-radius':['interpolate',['linear'],['zoom'],1,['get','r'],4,['*',['get','r'],3],8,['*',['get','r'],7],12,['*',['get','r'],12]]}}]}}
+async function initMap(){if(inited){map&&map.resize();return}inited=true;const box=$('#ms');
+if(!window.maplibregl){inited=false;box.innerHTML='<div style="padding:140px 30px;max-width:540px;margin:auto;text-align:center;color:#8fa3c0;line-height:1.6">The map library couldn’t load. If you’re viewing this inside a chat or editor preview, download the file and open it in your browser. Otherwise, check that cdn.jsdelivr.net isn’t blocked by an ad blocker or firewall.<br><button class="btn p" style="margin-top:16px" onclick="initMap()">Retry</button></div>';return}
+if(location.protocol!=='file:'){
+ try{const res=await fetch('api/basemap?kind=config',{signal:AbortSignal.timeout(3500)});mapboxEnabled=res.ok&&(await res.json()).enabled===true}catch{}
+}
+box.innerHTML='';const home=[35,18],hz=innerWidth>900?1.6:.9;
+map=new maplibregl.Map({container:'ms',style:mapStyle(),center:home,zoom:hz,minZoom:.8,maxZoom:18,renderWorldCopies:false});
+const brand=document.createElement('a');
+brand.href='https://www.mapbox.com/';brand.className='mapbox-credit';
+brand.innerHTML='<img src="mapbox-logo.svg" width="76" height="20" alt="Mapbox">';
+if(mapboxEnabled)box.append(brand);
+let shown=0;map.on('error',e=>{const m=(e&&e.error&&e.error.message)||'';if(mapboxEnabled && (['sat','lab','dark'].includes(e.sourceId)||m.includes('/api/basemap'))){
+ mapboxEnabled=false;brand.remove();const oldBase=bm;map.setStyle(mapStyle());map.once('style.load',()=>{setBase(oldBase);mflt();if(is3d)mode(true)});toast('Mapbox is unavailable. Using the alternate basemap.');return;
+}if(m&&shown<2){shown++;toast('Map error: '+m.slice(0,90))}});
+map.on('load',()=>mflt());
+const mode=on=>{is3d=on;const b=$('#z3');b.textContent=on?'2D':'3D';b.classList.toggle('on',on);
+try{map.setProjection({type:on?'globe':'mercator'})}catch(e){}
+if(on){try{map.setTerrain({source:'dem',exaggeration:1.4})}catch(e){}
+try{map.setSky({'sky-color':'#0b2f45','horizon-color':'#18e6d9','fog-color':'#040a13','sky-horizon-blend':.5,'horizon-fog-blend':.4,'fog-ground-blend':.3,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,1,7,0]})}catch(e){}
+map.easeTo({pitch:map.getZoom()>4?55:0,duration:1200})}
+else{try{map.setTerrain(null)}catch(e){}try{map.setSky({'atmosphere-blend':0})}catch(e){}map.easeTo({pitch:0,bearing:0,duration:900})}};
+$('#z3').onclick=()=>mode(!is3d);
+const setBase=n=>{bm=n;const v=(id,on)=>map.setLayoutProperty(id,'visibility',on?'visible':'none');v('sat',mapboxEnabled?n===1:n<2);v('lab',n==0);v('dark',n==2);$('#zs').textContent=BM[n][0];$('#zs').title=BM[n][1]};
+$('#zs').onclick=()=>setBase((bm+1)%3);
+O.forEach((o,i)=>{const el=document.createElement('div');el.className='mkr';el.dataset.i=i;el.style.setProperty('--k',SC[o[6]]);el.innerHTML='<b></b><i></i><span>'+o[1]+'</span>';el.onclick=e=>{e.stopPropagation();select(i)};
+new maplibregl.Marker({element:el}).setLngLat([o[4],o[3]]).addTo(map);
+['Clinic','Ocean','Air'].forEach((t,j)=>{const a=(j*120+i*47)*Math.PI/180,r=1.2+((i+j)%3)*.5,s=document.createElement('div');s.className='satm';s.dataset.i=i;s.title=o[1]+' \u00b7 '+t+' node';s.style.setProperty('--k',SRC[t]);
+new maplibregl.Marker({element:s}).setLngLat([o[4]+r*Math.cos(a),o[3]+r*Math.sin(a)*.8]).addTo(map)})});
+const zc=()=>{const z=map.getZoom();box.classList.toggle('z1',z>3.2);box.classList.toggle('z2',z>4.8)};map.on('zoom',zc);zc();
+map.on('click',()=>{$('#info').classList.remove('open');closeSide()});
+$('#zi').onclick=()=>map.zoomIn();$('#zo').onclick=()=>map.zoomOut();
+$('#zr').onclick=()=>{$('#info').classList.remove('open');map.flyTo({center:home,zoom:hz,pitch:0,bearing:0})};
+['mousedown','touchstart','wheel'].forEach(ev=>box.addEventListener(ev,()=>{spin=false},{passive:true}));
+(function r(){if(is3d&&spin&&cur=='map'&&map.getZoom()<2.6){const c=map.getCenter();map.setCenter([c.lng+.1,c.lat])}requestAnimationFrame(r)})();
+mflt();if(selI>=0)select(selI)}
+addEventListener('resize',()=>{ind();map&&map.resize()});
+function select(i){selI=i;if(!map)return;const o=O[i];$$('.mkr').forEach(d=>d.classList.toggle('sel',+d.dataset.i==i));$$('#lst .it').forEach(e=>e.classList.toggle('on',+e.dataset.i==i));const ai=$('#lst .it.on');ai&&ai.scrollIntoView({block:'nearest'});
+const cl=8+i*3%19,se=4+i*5%9,cf=90+i*3%9;
+$('#info').style.setProperty('--k',SC[o[6]]);
+$('#info').innerHTML=`<div class="row" style="margin-top:0"><span class="sv">${SEV[o[6]]} severity</span><button class="chip" id="ix">Close ✕</button></div><h3 style="font-size:26px">${o[1]}</h3><div class="mu">${o[2]}</div>
+<p style="margin:14px 0 4px"><b style="color:var(--c)">${o[5]}</b></p><p class="mu" style="font-size:14px">${o[7].toLocaleString()} cases · detected via ${o[8].toLowerCase()} data · ${o[9]}</p>
+<div style="margin-top:16px;font-size:13px">Signal confidence · ${cf}%</div><div class="bar"><i style="width:0" data-w="${cf}"></i></div>
+<div style="font-size:13px">${cl} clinics reporting</div><div class="bar"><i style="width:0" data-w="${cl*4}"></i></div>
+<div style="font-size:13px">${se} sensors triggered</div><div class="bar"><i style="width:0" data-w="${se*8}"></i></div>
+<button class="btn p" id="ip" style="width:100%;margin:6px 0 0">Open protocol</button>`;
+$('#info').classList.add('open');requestAnimationFrame(()=>$$('#info .bar i').forEach(b=>b.style.width=Math.min(100,b.dataset.w)+'%'));
+$('#ix').onclick=()=>$('#info').classList.remove('open');$('#ip').onclick=()=>openProto(o[0]);spin=false;map.flyTo({center:[o[4],o[3]],zoom:5.2,speed:1.2,pitch:is3d?55:0,offset:innerWidth<=760&&innerHeight>520?[0,-Math.round($('#ms').clientHeight*.24)]:[0,0]})}
+function openProto(id){flt=0;rp();go('protocols');setTimeout(()=>{const e=$('#pr-'+id);if(e){e.scrollIntoView({behavior:'smooth',block:'center'});e.classList.add('flash')}},150)}
+
+/* ---------- map sidebar ---------- */
+let F={q:'',s:'all'};
+const vis=o=>(F.s=='all'||o[8]==F.s)&&(!F.q||[o[1],o[2],o[5],o[8]].join(' ').toLowerCase().includes(F.q));
+function mflt(){const v=O.map(vis);$$('.mkr,.satm').forEach(e=>e.classList.toggle('off',!v[+e.dataset.i]));
+const L=O.map((o,i)=>i).filter(i=>v[i]).sort((a,b)=>O[b][6]-O[a][6]||O[b][7]-O[a][7]);
+$('#lst').innerHTML=L.length?L.map(i=>{const o=O[i];return `<div class="it${i==selI?' on':''}" data-i="${i}" style="--k:${SC[o[6]]}"><s></s><div><b>${o[5]}</b><small>${o[1]}, ${o[2]}</small></div><em>${o[7].toLocaleString()}</em></div>`}).join(''):'<div class="mu" style="padding:16px;font-size:13px">No signals match.</div>';
+$$('#lst .it').forEach(e=>e.onclick=()=>{select(+e.dataset.i);closeSide()});
+$('#sig').innerHTML=`<b>${L.length}</b> / ${O.length} signals`;
+try{map&&map.getLayer('zones')&&map.setFilter('zones',['in',['get','i'],['literal',L]])}catch(e){}
+if(selI>=0&&!v[selI])$('#info').classList.remove('open')}
+$('#sf').innerHTML=[['All Sources','all'],['Hospitals','Hospital'],['Clinics','Clinic'],['Ocean Sensors','Ocean'],['Air Sensors','Air']].map(a=>`<button class="chip${a[1]=='all'?' on':''}" data-s="${a[1]}">${a[0]}</button>`).join('');
+$$('#sf .chip').forEach(b=>b.onclick=()=>{F.s=b.dataset.s;$$('#sf .chip').forEach(c=>c.classList.toggle('on',c==b));mflt()});
+$('#q').oninput=e=>{F.q=e.target.value.trim().toLowerCase();mflt()};
+function closeSide(){$('#side').classList.remove('m');$('#sbtn').textContent='\u2630 Signals'}
+$('#sbtn').onclick=()=>{$('#info').classList.remove('open');const o=$('#side').classList.toggle('m');$('#sbtn').textContent=o?'\u2715 Close':'\u2630 Signals'};
+
+/* ---------- protocols + PDF ---------- */
+let flt=0;
+const list=()=>O.filter(o=>!flt||o[6]==flt).sort((a,b)=>b[6]-a[6]);
+function rp(){$('#flt').innerHTML=[['All',0],['Critical',4],['High',3],['Moderate',2],['Low',1]].map(f=>`<button class="chip${flt==f[1]?' on':''}" data-f="${f[1]}">${f[0]}</button> `).join('');
+$$('#flt .chip').forEach(b=>b.onclick=()=>{flt=+b.dataset.f;rp()});
+$('#prs').innerHTML=list().map((o,i)=>`<article class="glass pr hv rv" id="pr-${o[0]}" style="--i:${i}"><div class="row" style="margin-top:0"><span class="sv" style="--k:${SC[o[6]]}">${SEV[o[6]]}</span><span class="mu" style="font-size:13px">Respond ${DL[o[6]]}</span></div>
+<h3 style="font-size:22px">${o[1]}, ${o[2]}</h3><div style="color:var(--c);font-size:14px">${o[5]}</div><div class="mu" style="font-size:13px;margin-top:2px">${auth(o)}</div>
+<ol>${STEPS[o[8]].map(s=>`<li>${s}</li>`).join('')}</ol><button class="chip" style="margin-top:14px" data-m="${o[0]}">View on map ↗</button></article>`).join('');
+$$('#prs [data-m]').forEach(b=>b.onclick=()=>{go('map');const i=O.findIndex(o=>o[0]==b.dataset.m);setTimeout(()=>select(i),200)})}
+$('#exp').onclick=async()=>{const {jsPDF}=window.jspdf||{};if(!jsPDF){toast('PDF library did not load');return}
+const d=new jsPDF({unit:'pt',format:'a4'}),PW=d.internal.pageSize.getWidth(),PH=d.internal.pageSize.getHeight(),L=48,TW=PW-96;let y=0;
+d.setFillColor(5,6,15);d.rect(0,0,PW,104,'F');d.setTextColor(24,230,217);d.setFont('helvetica','bold');d.setFontSize(28);d.text('NadiFlow',L,52);
+d.setTextColor(200,215,235);d.setFontSize(12);d.setFont('helvetica','normal');d.text('Simulated Outbreak Protocol Report',L,72);d.text('Generated '+new Date().toLocaleString()+' | Filter: '+(flt?SEV[flt]+' severity':'All outbreaks'),L,89);
+y=136;const L2=list();d.setTextColor(30,40,60);d.setFontSize(11);d.text(`${L2.length} protocol(s) | ${L2.filter(o=>o[6]>=3).length} high or critical | Simulated sources: clinics, ocean and air sensors`,L,y);y+=30;
+const need=n=>{if(y+n>PH-50){d.addPage();y=56}};
+L2.forEach(o=>{const st=STEPS[o[8]].flatMap((s,i)=>d.splitTextToSize(`${i+1}. ${s}`,TW-14)),h=96+st.length*15;need(h);
+d.setDrawColor(210,220,235);d.line(L,y-8,PW-L,y-8);
+d.setFont('helvetica','bold');d.setFontSize(15);d.setTextColor(10,20,40);d.text(`${o[1]}, ${o[2]}`,L,y+10);
+const c=[[0,0,0],[0,150,100],[200,150,0],[230,110,20],[230,40,100]][o[6]];d.setTextColor(...c);d.setFontSize(11);d.text(`${SEV[o[6]].toUpperCase()} - respond ${DL[o[6]]}`,PW-L,y+10,{align:'right'});
+d.setFont('helvetica','normal');d.setTextColor(30,40,60);d.text(`Pathogen: ${o[5]}  |  ${o[7].toLocaleString()} cases  |  Source: ${o[8]}`,L,y+30);
+d.text(`Authority: ${auth(o)}`,L,y+45);d.setFont('helvetica','bold');d.text('Example protocol',L,y+64);d.setFont('helvetica','normal');d.text(st,L+8,y+80);y+=h+14});
+const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFontSize(9);d.setTextColor(130,140,160);d.text(`NadiFlow demo report - simulated data, not medical advice | Page ${i} of ${n}`,PW/2,PH-24,{align:'center'})}
+let dl=null;try{dl=window.claude?await window.claude.use('downloads'):null}catch(e){}
+try{if(dl)await dl.save({filename:'NadiFlow-Protocol-Report.pdf',data:d.output('blob')});else d.save('NadiFlow-Protocol-Report.pdf');toast('Protocol report ready')}catch(e){toast(e&&e.code=='declined'?'Download cancelled':'Could not save the PDF')}};
+
+/* ---------- AI agent ---------- */
+const QA=[
+['What is NadiFlow?','This NadiFlow demonstration uses synthetic clinic, ocean and air observations to illustrate a signal review workflow.'],
+['How does NadiFlow detect new pathogens?','The classic map displays preset example signals, locations and severity levels. Identification and verification of an outbreak require authorised public-health review.'],
+['How do the ocean sensors work?','Ocean sensors measure current direction, speed and water-borne pathogen markers. That lets NadiFlow predict where a coastal pathogen will drift, so downstream ports and beaches can be warned early.'],
+['What do the air sensors measure?','Air sensors sample airborne particles in cities, ports and transit hubs and look for pathogen signatures. Rising readings are matched with respiratory admissions reported by nearby clinics.'],
+['What data do hospital clinics send?','The examples use aggregate synthetic observations. There is no connected clinic feed in this demonstration.'],
+['How are protocols generated for authorities?','Each protocol is matched to the detection source and the severity level. It shows example review roles, steps and deadlines. The Protocols tab exports the examples as a PDF.'],
+['How fast can NadiFlow raise an alert?','In this demo, critical outbreaks call for action within 6 hours, high within 12, moderate within 24 and low within 72, counted from the moment the signals agree.'],
+['What does the outbreak map show?','The map shows every simulated outbreak as a pulsing dot coloured by severity. Zoom in to reveal clinic, ocean and air sensor nodes, plus animated ocean currents. Click a dot to see details and open its protocol.']];
+let sel=-1,busy=false,greeted=false;
+function bub(c,h){const e=document.createElement('div');e.className='b '+c;e.innerHTML=h;$('#msgs').appendChild(e);$('#msgs').scrollTop=1e5;return e}
+async function stream(e,text){e.innerHTML='<span class="t"></span><i class="cr"></i>';const t=$('.t',e);for(const w of text.split(' ')){t.textContent+=w+' ';$('#msgs').scrollTop=1e5;await sleep(32)}$('.cr',e).remove()}
+async function greet(){if(greeted)return;greeted=true;const e=bub('a','<span class="dts"><i></i><i></i><i></i></span>');await sleep(700);await stream(e,'Hi, I’m the NadiFlow agent. Choose one of the questions below, press Send, and I’ll explain how NadiFlow works.');}
+$('#chips').innerHTML=QA.map((q,i)=>`<button class="chip" data-q="${i}">${q[0]}</button>`).join('');
+const questions = $$('#chips .chip');
+questions.forEach(button => button.onclick = () => {
+  sel = Number(button.dataset.q);
+  questions.forEach(chip => chip.classList.toggle('on', chip === button));
+  $('#inp').value = QA[sel][0];
+  $('#sd').disabled = false;
+});
+async function send(){if(sel<0||busy)return;busy=true;questions.forEach(chip=>chip.disabled=true);const q=QA[sel],i=sel;sel=-1;$('#sd').disabled=true;$('#inp').value='';
+$$('#chips .chip')[i].classList.remove('on');$$('#chips .chip')[i].classList.add('used');
+const u=bub('u',q[0]);u.classList.add('scan');await sleep(950);u.classList.remove('scan');
+const a=bub('a','<span class="dts"><i></i><i></i><i></i></span>');await sleep(1100);await stream(a,q[1]);busy=false;questions.forEach(chip=>chip.disabled=false)}
+$('#sd').onclick=send;
+
+/* ---------- 3D globe ---------- */
+const LP=LAND.map(s=>{const n=s.split(' ').map(Number),a=[];for(let i=0;i<n.length;i+=2)a.push([n[i],n[i+1]]);return a});
+const GL={rot:-75,tilt:18,vr:.15,d:0,mv:0,x:0,y:0,pts:[]},RD=Math.PI/180,ARCS=[[0,4],[4,1],[1,2],[6,5],[9,0]];
+function pr(lon,lat){const l=(lon+GL.rot)*RD,p=lat*RD,t=GL.tilt*RD,x=Math.cos(p)*Math.sin(l),y=Math.sin(p),z=Math.cos(p)*Math.cos(l);return[x,y*Math.cos(t)-z*Math.sin(t),y*Math.sin(t)+z*Math.cos(t)]}
+(function(){const cv=$('#gl'),c=cv.getContext('2d');
+cv.addEventListener('pointerdown',e=>{GL.d=1;GL.mv=0;GL.x=e.clientX;GL.y=e.clientY;try{cv.setPointerCapture(e.pointerId)}catch(_){}cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!GL.d)return;const dx=e.clientX-GL.x,dy=e.clientY-GL.y;if(Math.abs(dx)+Math.abs(dy)>3)GL.mv=1;GL.rot+=dx*.4;GL.tilt=Math.max(-50,Math.min(60,GL.tilt+dy*.3));GL.vr=Math.max(-3,Math.min(3,dx*.12));GL.x=e.clientX;GL.y=e.clientY});
+cv.addEventListener('pointerup',e=>{GL.d=0;cv.style.cursor='grab';if(GL.mv)return;const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;let b=null,d=18;for(const p of GL.pts){const k=Math.hypot(p.x-px,p.y-py);if(k<d){d=k;b=p}}if(b){go('map');setTimeout(()=>select(b.i),350)}});
+cv.addEventListener('pointercancel',()=>{GL.d=0});
+function draw(t){const w=cv.clientWidth;if(!w)return;const dp=Math.min(2,devicePixelRatio||1);if(cv.width!=Math.round(w*dp))cv.width=cv.height=Math.round(w*dp);
+c.setTransform(dp,0,0,dp,0,0);c.clearRect(0,0,w,w);const R=w*.36,CX=w/2,CY=w/2,s=t/1000;
+if(!GL.d)GL.rot+=GL.vr;GL.vr+=(.15-GL.vr)*.02;
+const S=(p,k=1)=>[CX+p[0]*R*k,CY-p[1]*R*k];
+const seg=a=>{let on=0;for(const [lo,la] of a){const p=pr(lo,la);if(p[2]>0){const q=S(p);on?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);on=1}else on=0}};
+const oa=s*.6,ox=CX+Math.cos(oa)*R*1.3*Math.cos(-.4)-Math.sin(oa)*R*.34*Math.sin(-.4),oy=CY+Math.cos(oa)*R*1.3*Math.sin(-.4)+Math.sin(oa)*R*.34*Math.cos(-.4);
+const dsat=()=>{c.fillStyle='#ff2d85';c.shadowColor='#ff2d85';c.shadowBlur=16;c.beginPath();c.arc(ox,oy,4.5,0,7);c.fill();c.shadowBlur=0};
+let g=c.createRadialGradient(CX,CY,R*.9,CX,CY,R*1.5);g.addColorStop(0,'rgba(24,230,217,.35)');g.addColorStop(.5,'rgba(164,92,255,.12)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.beginPath();c.arc(CX,CY,R*1.5,0,7);c.fill();
+c.strokeStyle='rgba(255,45,133,.4)';c.lineWidth=1;c.beginPath();c.ellipse(CX,CY,R*1.3,R*.34,-.4,Math.PI,2*Math.PI);c.stroke();if(Math.sin(oa)<0)dsat();
+g=c.createRadialGradient(CX-R*.35,CY-R*.4,R*.1,CX,CY,R);g.addColorStop(0,'#10405a');g.addColorStop(.6,'#071a2a');g.addColorStop(1,'#030a12');c.fillStyle=g;c.beginPath();c.arc(CX,CY,R,0,7);c.fill();
+c.save();c.beginPath();c.arc(CX,CY,R,0,7);c.clip();
+c.strokeStyle='rgba(255,255,255,.11)';c.lineWidth=1;c.beginPath();
+for(let lo=-180;lo<180;lo+=30)seg(Array.from({length:21},(_,i)=>[lo,-80+i*8]));
+for(let la=-60;la<=60;la+=30)seg(Array.from({length:46},(_,i)=>[-180+i*8,la]));c.stroke();
+c.fillStyle='rgba(24,230,217,.17)';c.strokeStyle='rgba(24,230,217,.95)';c.lineWidth=1.2;
+for(const a of LP){const P=a.map(([lo,la])=>pr(lo,la));if(!P.some(p=>p[2]>0))continue;c.beginPath();P.forEach((p,i)=>{let q;if(p[2]>=0)q=S(p);else{const m=Math.hypot(p[0],p[1])||1;q=S(p,(1+(-p[2])*.8)/m)}i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])});c.closePath();c.fill();c.stroke()}
+g=c.createRadialGradient(CX,CY,R*.55,CX,CY,R);g.addColorStop(0,'rgba(0,10,20,0)');g.addColorStop(1,'rgba(0,10,20,.65)');c.fillStyle=g;c.fillRect(CX-R,CY-R,2*R,2*R);
+g=c.createRadialGradient(CX-R*.4,CY-R*.45,0,CX-R*.4,CY-R*.45,R*.7);g.addColorStop(0,'rgba(255,255,255,.14)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(CX-R,CY-R,2*R,2*R);c.restore();
+c.strokeStyle='rgba(24,230,217,.75)';c.lineWidth=1.5;c.shadowColor='#18e6d9';c.shadowBlur=18;c.beginPath();c.arc(CX,CY,R,0,7);c.stroke();c.shadowBlur=0;
+c.setLineDash([4,6]);c.lineDashOffset=-s*28;c.strokeStyle='rgba(255,45,133,.85)';c.lineWidth=1.4;
+for(const [a,b] of ARCS){const A=pr(O[a][4],O[a][3]),B=pr(O[b][4],O[b][3]);if(A[2]<-.05||B[2]<-.05)continue;const m=[(A[0]+B[0])/2,(A[1]+B[1])/2,(A[2]+B[2])/2],K=1.7/(Math.hypot(...m)||1),C=[m[0]*K,m[1]*K,m[2]*K];if(C[2]<0)continue;const p=S(A),q=S(B),r=S(C);c.beginPath();c.moveTo(p[0],p[1]);c.quadraticCurveTo(r[0],r[1],q[0],q[1]);c.stroke()}
+c.setLineDash([]);GL.pts=[];
+O.forEach((o,i)=>{const p=pr(o[4],o[3]);if(p[2]<.05)return;const [x,y]=S(p),col=SC[o[6]],ph=(s*.9+i*.37)%1;GL.pts.push({i,x,y});
+c.strokeStyle=col;c.globalAlpha=1-ph;c.lineWidth=1.5;c.beginPath();c.arc(x,y,4+ph*18*p[2],0,7);c.stroke();c.globalAlpha=1;
+c.fillStyle=col;c.shadowColor=col;c.shadowBlur=14;c.beginPath();c.arc(x,y,3.5+p[2]*2,0,7);c.fill();c.shadowBlur=0;
+if(p[2]>.55){c.fillStyle='#fff';c.font='500 11px Space Grotesk,sans-serif';c.fillText(o[1],x+9,y+4)}});
+c.strokeStyle='rgba(255,45,133,.4)';c.lineWidth=1;c.beginPath();c.ellipse(CX,CY,R*1.3,R*.34,-.4,0,Math.PI);c.stroke();if(Math.sin(oa)>=0)dsat()}
+const loop=t=>{requestAnimationFrame(loop);if(cur=='home'&&!document.hidden)draw(t)};requestAnimationFrame(loop)})();
+/* 3D card tilt */
+document.addEventListener('pointermove',e=>{const h=e.target.closest&&e.target.closest('.hv');if(!h||e.pointerType=='touch')return;const r=h.getBoundingClientRect();h.style.setProperty('--ry',((e.clientX-r.left)/r.width-.5)*16+'deg');h.style.setProperty('--rx',(.5-(e.clientY-r.top)/r.height)*16+'deg')});
+document.addEventListener('pointerout',e=>{const h=e.target.closest&&e.target.closest('.hv');if(h){h.style.removeProperty('--rx');h.style.removeProperty('--ry')}});
+
+/* ---------- oscilloscope ---------- */
+(function(){const cv=$('#osc'),c=cv.getContext('2d'),on=[1,1,1],COL=['#18e6d9','#a45cff','#2bf08a'];let T=0,lr=0;
+$$('#lg2 button').forEach(b=>b.onclick=()=>{const i=+b.dataset.w;on[i]=!on[i];b.classList.toggle('off',!on[i])});
+const F=[u=>.3+.12*Math.sin(u*2.2+T*.8)+.04*Math.sin(u*5.1+T*1.3),u=>.52+.09*Math.sin(u*3.4-T*.9+1)+.05*Math.sin(u*7+T*.6),u=>.74+.07*Math.sin(u*4.6+T*1.1)+.06*Math.sin(u*9.3-T*.7)];
+function draw(t){const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;const d=Math.min(2,devicePixelRatio||1);if(cv.width!=Math.round(w*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);T=t/1000;
+c.strokeStyle='rgba(255,255,255,.05)';c.lineWidth=1;c.beginPath();for(let x=0;x<w;x+=40){c.moveTo(x,0);c.lineTo(x,h)}for(let y=0;y<h;y+=40){c.moveTo(0,y);c.lineTo(w,y)}c.stroke();
+c.lineWidth=3;c.lineJoin='round';
+F.forEach((f,i)=>{if(!on[i])return;c.strokeStyle=COL[i];c.shadowColor=COL[i];c.shadowBlur=12;c.beginPath();for(let x=0;x<=w;x+=3){const y=f(x/w*6.283)*h;x?c.lineTo(x,y):c.moveTo(x,y)}c.stroke()});c.shadowBlur=0;
+const sx=(T*.12%1)*w,g=c.createLinearGradient(sx-60,0,sx,0);g.addColorStop(0,'rgba(24,230,217,0)');g.addColorStop(1,'rgba(24,230,217,.18)');c.fillStyle=g;c.fillRect(sx-60,0,60,h);
+if(t-lr>900){lr=t;$('#r0').textContent=(1.94+Math.sin(T)*.06).toFixed(2);$('#r1').textContent=Math.round(342+Math.sin(T*.7)*9);$('#r2').textContent=(24.8+Math.sin(T*.5)*.4).toFixed(1)}}
+const loop=t=>{requestAnimationFrame(loop);if(cur=='home'&&!document.hidden)draw(t)};requestAnimationFrame(loop)})();
+
+/* ---------- legal ---------- */
+const LEGAL={
+privacy:['Privacy Policy',[
+['Who we are','NadiFlow is a pathogen outbreak monitoring platform built by Stratustal. This policy explains what information the platform handles and why.'],
+['Information we handle','Classic views use synthetic examples. External map and library providers receive ordinary browser requests when their assets load.'],
+['How we use it','To display sample observations and export demonstration protocols.'],
+['Who we share it with','The demonstration presents bundled examples. It has no dispatch or institutional data-sharing connection.'],
+['Storage and security','Classic demonstration observations are bundled with the page. A downloaded PDF is saved by your browser.'],
+['Cookies and tracking','NadiFlow does not use advertising or tracking cookies. The classic map uses external tile providers and fonts. Its map and PDF libraries are bundled locally.'],
+['Your rights','You may ask what data relates to you and request correction or deletion, subject to public-health legal obligations. Contact Stratustal through the channel where you received this app.'],
+['Changes','We may update this policy from time to time; the date below shows the latest version.']]],
+terms:['Terms & Conditions',[
+['Acceptance','By using NadiFlow you agree to these terms. If you do not agree, please do not use the platform.'],
+['Purpose of NadiFlow','NadiFlow provides outbreak intelligence and suggested response protocols as decision support. It is not medical advice, a diagnosis, or a substitute for the judgement of qualified health professionals and authorities.'],
+['Demonstration data','Outbreaks, pathogens, sensor counts and protocols shown in this version are simulated for demonstration only.'],
+['Acceptable use','Do not submit false or misleading data, attempt to disrupt or reverse-engineer the service, or use it to harm, profile or discriminate against people or communities.'],
+['No warranty','The platform is provided “as is” and “as available”. Stratustal does not guarantee that detections are complete, timely or error-free.'],
+['Intellectual property','The NadiFlow name, design, software and content are © 2026 Stratustal. All rights reserved. You may not copy or redistribute them without written permission.'],
+['Limitation of liability','To the extent permitted by law, Stratustal is not liable for losses resulting from decisions made using NadiFlow output.'],
+['Changes and contact','We may update these terms from time to time; continued use means you accept the updated terms. Questions can be sent to Stratustal through the channel where you received this app.']]]};
+function legal(k){const L=LEGAL[k];$('#lm h3').textContent=L[0];$('#lb').innerHTML=L[1].map(x=>`<h4>${x[0]}</h4><p>${x[1]}</p>`).join('')+'<p class="mu" style="margin-top:18px;font-size:12px">Last updated: November 2026</p>';$('#lm').classList.add('on');$('#lm .glass').scrollTop=0}
+const lclose=()=>$('#lm').classList.remove('on');
+$$('#ft [data-l]').forEach(b=>b.onclick=()=>legal(b.dataset.l));$('#lx').onclick=lclose;
+$('#lm').addEventListener('click',e=>{if(e.target.id=='lm')lclose()});addEventListener('keydown',e=>{if(e.key=='Escape')lclose()});
+
+/* ---------- boot ---------- */
+rp();addEventListener('hashchange',()=>go(location.hash.slice(1)));
+document.fonts&&document.fonts.ready.then(ind);
+go(location.hash.slice(1)||'home');
+</script>
+</body>
+</html>
